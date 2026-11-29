@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-11-29
+
 ### Added
 - Everywhere → **Browsers**: one row per browser on this computer with **Add to <browser>**. For Firefox, Zen and
   LibreWolf it downloads the Mozilla-signed Arcade add-on and opens it in that browser, which asks "Add Arcade?".

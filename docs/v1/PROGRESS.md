@@ -2,6 +2,15 @@
 
 Detail for `qa-p1/Arcade-catalog` › `dev/v1/PROGRESS.md`. Newest first.
 
+## 2026-11-29 (cloud session) - 1.1.4 released
+
+- 1.1.4 promoted from rc.1 (`bcc1af2`, #74): Everywhere › Browsers with Add to <browser> and Connected, Arcade Link
+  1.1.3. [Release](https://github.com/qa-p1/Arcade-tools/actions/runs/46247453278);
+  [Gates](https://github.com/qa-p1/Arcade-tools/actions/runs/46249964537) passed all 11 jobs with `previous` v1.1.3
+  and `update-from` v1.1.3-rc.1; [Promote](https://github.com/qa-p1/Arcade-tools/actions/runs/46252119714). Checked
+  with GitHub's asset digests: the AppImage, dmg, installer and SHA256SUMS.txt are the rc's, and the manifests differ
+  only in channel, tag and notes; `manifest.json.sig` only in stable.
+
 ## 2026-11-25 (cloud session) - 1.1.3 released
 
 - 1.1.3 promoted from rc.1 (`e34ba77`, #72): coloured app icons, one confirmation for the setup installs, "Try your

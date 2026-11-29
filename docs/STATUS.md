@@ -1,5 +1,16 @@
 # Arcade Tools: status
 
+## 2026-11-29: 1.1.4 released
+
+Current release: [1.1.4](https://github.com/qa-p1/Arcade-tools/releases/tag/v1.1.4), promoted from `v1.1.4-rc.1` after
+Gates passed all 11 jobs on its published files (previous 1.1.3, the delta update from 1.1.3-rc.1).
+
+1.1.4 adds Everywhere › Browsers: **Add to <browser>** for each browser found (Firefox family: opens the Mozilla-signed
+add-on; Chromium family: unpacks the extension and opens a page with the steps left) and a live **Connected** status
+from the extension's ping. It ships Arcade Link 1.1.3, which registers the helper where Zen and XDG-profile Firefox
+read native messaging hosts. Not yet seen on the owner's desktop with the released extension (it needs extension
+1.0.0).
+
 ## 2026-11-25: 1.1.3 released
 
 Current release: [1.1.3](https://github.com/qa-p1/Arcade-tools/releases/tag/v1.1.3), promoted from `v1.1.3-rc.1` after
