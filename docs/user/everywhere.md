@@ -35,38 +35,54 @@ same actions to pictures, links, videos, selected text and pages. Tools sets it 
 
 ## Adding Arcade to your browser
 
-Open **Everywhere** in Tools. Under **Browsers** there is one row for each browser on this computer. Click
-**Add to <browser>**. Browsers never let a program add an extension on its own, so there is always one step left for
-you, and the row shows what it is.
+The extension needs Arcade Tools 1.1.4 or later on the same computer: Tools installs the Arcade helper the extension
+talks to. Pick your browser below. Every way ends the same: the browser's row on Tools' **Everywhere** page turns to
+**Connected**, with the extension's version.
 
-**Firefox, Zen and LibreWolf.** Tools downloads the Arcade add-on (signed by Mozilla) and opens it in that browser.
-The browser asks **Add Arcade?** Click **Add**. That's all; the add-on keeps itself up to date.
+### Firefox, Zen, LibreWolf
 
-**Chrome, Chromium, Edge, Brave and Vivaldi.** Tools downloads the extension, unpacks it into a folder it keeps,
-copies the folder's path, and opens a page in that browser with the three steps left (browsers don't let programs
-open their extensions page for you):
+- **From Tools (easiest):** open **Everywhere**, find the browser under **Browsers** and click **Add to Firefox** (or
+  Zen, LibreWolf). Tools downloads the add-on and opens it in that browser, which asks **Add Arcade?** Click **Add**.
+- **By hand:** download `Arcade-browser-firefox-<version>.xpi` from
+  <https://github.com/qa-p1/Arcade-browser/releases/latest>, drag it onto a browser window and click **Add**.
 
-1. Go to the extensions page: `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`,
-   Vivaldi: `vivaldi://extensions`). The page has a Copy button for it.
-2. Turn on **Developer mode** (a switch at the top right; in Edge, on the left).
-3. Click **Load unpacked**. In the folder picker, paste the path (press Ctrl+L first on Linux, or Cmd+Shift+G on a
+Mozilla has signed the add-on, so the browser keeps it, and it updates itself from that release page. Nothing to do
+later.
+
+### Chrome, Chromium, Edge, Brave, Vivaldi
+
+The extension isn't in the Chrome Web Store, so these browsers load it from a folder ("unpacked"). Browsers don't let
+a program do that for you, so three clicks are yours.
+
+**With Tools (easiest):**
+
+1. In Tools, open **Everywhere**, find the browser under **Browsers** and click **Add to <browser>**. Tools downloads the
+   extension, unpacks it into a folder it keeps, copies that folder's path and opens a page in the browser with the
+   steps below.
+2. Go to the extensions page: `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`,
+   Vivaldi: `vivaldi://extensions`). Type it in the address bar; the page Tools opened has a Copy button for it.
+3. Turn on **Developer mode** (a switch at the top right; in Edge, on the left).
+4. Click **Load unpacked**. In the folder picker, paste the path (press Ctrl+L first on Linux, or Cmd+Shift+G on a
    Mac) and click **Select**.
 
-The extension is the same in every Chromium browser, so if one browser has it already, the others use the same
-folder. To update it later, click **Add again** in Tools: it unpacks the new version into the same folder, and the
-browser picks it up when it restarts (or press the extension's reload button on its extensions page).
+**By hand:** download `Arcade-browser-chromium-<version>.zip` from
+<https://github.com/qa-p1/Arcade-browser/releases/latest>, unzip it into a folder you'll keep (the browser loads it
+from there every time it starts, so don't delete it), then do steps 2–4 with that folder.
 
-When the extension is added, the row in Tools turns to **Connected**, with the extension's version. The extension's
-own settings page has **Test connection**, which checks the same thing from the browser's side.
+**Updating:** unpacked extensions don't update by themselves. When a new version is out, click **Add again** in Tools:
+it unpacks the new version into the same folder, and the browser picks it up when it restarts (or press the
+extension's reload button on its extensions page). By hand: unzip the new version over the same folder, then reload.
 
-**If it doesn't connect:** make sure the Arcade helper is running (the first row on the Everywhere page; click
-**Start** if it isn't), then click **Test connection** in the extension's settings. On Linux, a browser installed as a
-Flatpak or Snap is sandboxed and can't start the helper; use the browser's regular package instead.
+The extension is the same in every Chromium browser, so if one browser has it already, the others can load the same
+folder.
 
-**Doing it by hand:** the extension is also on its release page,
-<https://github.com/qa-p1/Arcade-browser/releases/latest>. Chromium browsers: unzip
-`Arcade-browser-chromium-<version>.zip` into a folder you keep and follow steps 1–3 above. Firefox and Zen: open
-`Arcade-browser-firefox-<version>.xpi` in the browser (drag it onto a window) and click **Add**.
+### If it doesn't connect
+
+1. Make sure the Arcade helper is running: it's the first row on the **Everywhere** page; click **Start** if it isn't.
+2. In the extension's settings (right-click the Arcade button → **Options**; Firefox: **Manage extension** →
+   **Preferences**), click **Test connection**. It says what's wrong and what to do.
+3. On Linux, a browser installed as a Flatpak or Snap is sandboxed and can't start the helper; use the browser's
+   regular package instead.
 
 ## The Everywhere page
 
