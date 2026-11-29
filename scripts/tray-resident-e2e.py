@@ -163,9 +163,30 @@ def resident_pid():
     """The resident Tools of this private profile: the one `--background` arcade-tools process with this ARCADE_HOME.
     A published AppImage relaunches from its unpacked copy (U1) and the launcher exits, so the process this script
     started is not always the resident one."""
-    found = [pid for pid, argv in tools_processes().items() if b"--background" in argv]
-    assert len(found) <= 1, f"More than one resident Tools: {found}"
+    processes = tools_processes()
+    found = [pid for pid, argv in processes.items() if b"--background" in argv]
+    assert len(found) <= 1, f"More than one resident Tools: {describe_processes(found, processes)}"
     return found[0] if found else None
+
+
+def describe_processes(pids, processes):
+    """Each process's arguments, its parent's arguments and its start time, so a second resident names who started it
+    (seen once on CI, 2026-11-29, after the window closed; not reproduced locally)."""
+    out = []
+    for pid in pids:
+        try:
+            stat = (Path("/proc") / str(pid) / "stat").read_text().rpartition(") ")[2].split()
+            parent = int(stat[1])
+            parent_argv = (Path("/proc") / str(parent) / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace").strip()
+            started = int(stat[19])
+        except (OSError, IndexError, ValueError):
+            parent, parent_argv, started = None, "?", None
+        argv = b" ".join(processes.get(pid, [])).decode(errors="replace").strip()
+        out.append(f"{pid} [{argv}] started at tick {started}, parent {parent} [{parent_argv}]")
+    tail = ""
+    for file in sorted(Path(os.environ["ARCADE_HOME"]).rglob("tools/logs/*.log")):
+        tail += f"\n--- {file.name}\n" + "\n".join(file.read_text(errors="replace").splitlines()[-30:])
+    return "; ".join(out) + tail
 
 
 def handed_over(resident):

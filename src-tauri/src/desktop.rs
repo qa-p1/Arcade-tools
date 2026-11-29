@@ -942,6 +942,23 @@ async fn everywhere_start(app: AppHandle) -> Result<arcade_tools_core::everywher
     })
     .await
 }
+/// "Add to <browser>": fetches the extension and opens it in that browser (see `browser_extension`).
+#[tauri::command]
+async fn everywhere_add_browser(
+    app: AppHandle,
+    browser: String,
+) -> Result<arcade_tools_core::browser_extension::Added> {
+    worker(move || {
+        let manager = desktop(&app).manager()?;
+        arcade_tools_core::everywhere::add_browser(
+            &manager.paths,
+            manager.source(),
+            &browser,
+            &arcade_tools_core::everywhere::launch_detached,
+        )
+    })
+    .await
+}
 /// Asks for the folder Arcade's file-menu actions save into; None when the person cancels.
 #[tauri::command]
 async fn everywhere_choose_folder(app: AppHandle) -> Result<Option<String>> {
@@ -1466,6 +1483,7 @@ pub fn run(background: bool, quit: bool) {
             list_engines,
             list_connections,
             everywhere_page,
+            everywhere_add_browser,
             everywhere_change,
             everywhere_start,
             everywhere_choose_folder,

@@ -1,6 +1,7 @@
 pub mod apps;
 pub mod archive;
 pub mod backup;
+pub mod browser_extension;
 pub mod catalog;
 pub mod channel_backup;
 pub mod crashes;

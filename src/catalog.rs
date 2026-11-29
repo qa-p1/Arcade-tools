@@ -511,7 +511,7 @@ pub fn allowed_repo(repo: &str) -> Result<()> {
     }
     Ok(())
 }
-pub(crate) fn relative_path(value: &str) -> Result<()> {
+pub fn relative_path(value: &str) -> Result<()> {
     if value.is_empty()
         || value.contains(['\\', ':'])
         || value.chars().any(char::is_control)

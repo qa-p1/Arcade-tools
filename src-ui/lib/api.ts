@@ -236,8 +236,17 @@ export interface ManagerFailure {
 export interface EverywhereAction { reference: string; title: string; app: string }
 export interface EverywherePin extends EverywhereAction { pinned: boolean }
 export interface EverywhereJob { job: string; choices: EverywhereAction[]; chosen: string | null }
+export interface EverywhereBrowser {
+  name: string;
+  family: 'chromium' | 'firefox';
+  reached: boolean;
+  connected: { at: number; extension: string } | null;
+  waiting: boolean;
+}
+export interface EverywhereAdded { browser: string; family: 'chromium' | 'firefox'; version: string; path: string; page: string | null }
 export interface EverywherePage {
   helper: { shipped: string | null; running: string | null; fileManagers: string[]; browsers: string[] };
+  browsers: EverywhereBrowser[];
   pins: EverywherePin[];
   maxPins: number;
   outputFolder: string;
@@ -278,6 +287,7 @@ export const api = {
   everywhereChange: (change: EverywhereChange) => invoke<EverywherePage>('everywhere_change', { change }),
   everywhereStart: () => invoke<EverywherePage>('everywhere_start'),
   everywhereChooseFolder: () => invoke<string | null>('everywhere_choose_folder'),
+  everywhereAddBrowser: (browser: string) => invoke<EverywhereAdded>('everywhere_add_browser', { browser }),
   listLearnApps: () => invoke<LearnApp[]>('list_learn_apps'),
   searchDocs: (query: string) => invoke<DocsSearchHit[]>('search_docs', { query }),
   fetchDocs: (id: string, version: string) => invoke<void>('fetch_docs', { id, version }),
