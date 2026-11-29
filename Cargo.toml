@@ -34,7 +34,7 @@ semver = "1"
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 ammonia = "4"
 regex = "1"
-base64 = "0.22"
+base64 = "0.23"
 zip = { version = "9.4", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 
