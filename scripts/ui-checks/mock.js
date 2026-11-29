@@ -36,12 +36,17 @@
       action('arcade.find/search', 'Search in folder', 'Arcade Find'),
     ],
     pinned: ['arcade.box/extract', 'arcade.box/compress'], maxPins: 8, outputFolder: '/home/u/Arcade', askWhere: false,
+    browsers: [
+      { name: 'Chrome', family: 'chromium', reached: true, connected: { at: 1795900000, extension: '1.0.0' }, waiting: false },
+      { name: 'Brave', family: 'chromium', reached: true, connected: null, waiting: false },
+      { name: 'Zen', family: 'firefox', reached: true, connected: null, waiting: false },
+    ],
     jobs: [{ job: 'image.text', choices: [action('arcade.lens/text', 'Copy text from image', 'Arcade Lens'), action('arcade.look/text', 'Copy text from image', 'Arcade Look')], chosen: null }],
   };
   const everywhere = () => {
     const E = EVERYWHERE;
     const pins = [...E.pinned.map((r) => ({ ...E.actions.find((a) => a.reference === r), pinned: true })), ...E.actions.filter((a) => !E.pinned.includes(a.reference)).map((a) => ({ ...a, pinned: false }))];
-    return { helper: { ...E.helper }, pins, maxPins: E.maxPins, outputFolder: E.outputFolder, askWhere: E.askWhere, jobs: structuredClone(E.jobs) };
+    return { helper: { ...E.helper }, pins, maxPins: E.maxPins, outputFolder: E.outputFolder, askWhere: E.askWhere, jobs: structuredClone(E.jobs), browsers: structuredClone(E.browsers) };
   };
   const defaults = {
     initialize: () => ({ apps: state.apps, preferences: state.preferences, updates: state.updates, selected: null, diagnostics: [], testing: false }),
@@ -62,6 +67,13 @@
     everywhere_page: () => everywhere(),
     everywhere_start: () => { EVERYWHERE.helper.running = EVERYWHERE.helper.shipped; return everywhere(); },
     everywhere_choose_folder: () => '/home/user/Arcade results',
+    everywhere_add_browser: ({ browser }) => {
+      const row = EVERYWHERE.browsers.find((b) => b.name === browser);
+      row.waiting = true;
+      return row.family === 'chromium'
+        ? { browser, family: 'chromium', version: '1.0.0', path: '/home/user/.local/share/arcade/tools/browser-extension/chromium', page: 'chrome://extensions' }
+        : { browser, family: 'firefox', version: '1.0.0', path: '/home/user/.local/share/arcade/tools/browser-extension/arcade-1.0.0.xpi', page: null };
+    },
     everywhere_change: ({ change }) => {
       if (change.kind === 'pins') EVERYWHERE.pinned = change.references;
       if (change.kind === 'output') Object.assign(EVERYWHERE, { outputFolder: change.folder, askWhere: change.askWhere });

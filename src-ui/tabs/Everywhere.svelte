@@ -114,17 +114,17 @@
     <section class="section" aria-labelledby="everywhere-browsers-heading">
       <div class="section-head"><h2 id="everywhere-browsers-heading">Browsers</h2></div>
       <p class="sub">Add the Arcade extension to use your apps on pictures, links, videos, selected text and pages. Arcade Tools does the setup; your browser asks you once.</p>
-      {#if page.browsers.length === 0}
+      {#if (page.browsers ?? []).length === 0}
         <div class="notice"><Icon name="info" /><span class="row-main">No supported browser found. Arcade works in Chrome, Chromium, Edge, Brave, Vivaldi, Firefox, Zen and LibreWolf.</span></div>
       {/if}
       <div class="list">
-        {#each page.browsers as browser (browser.name)}
+        {#each page.browsers ?? [] as browser (browser.name)}
           {@const done = added[browser.name]}
           <div class="row browser-row">
             <span class="glyph-tile"><Icon name="globe" size={18} /></span>
             <span class="row-main">
               <span class="row-title">{browser.name}</span>
-              <span class="row-sub" class:ok={!!browser.connected} data-testid={`browser-status-${browser.name}`}>{#if browser.connected}<Icon name="check" size={12} /> {/if}{status(browser)}</span>
+              <span class="row-sub" data-testid={`browser-status-${browser.name}`}>{#if browser.connected}<span class="ok-mark"><Icon name="check" size={12} /></span> {/if}{status(browser)}</span>
             </span>
             <button type="button" class="btn sm" class:primary={!browser.connected} class:busy={adding === browser.name} disabled={adding !== null}
               onclick={() => run(() => addTo(browser), `Add to ${browser.name}`)}>{browser.connected ? 'Add again' : `Add to ${browser.name}`}</button>
@@ -215,10 +215,10 @@
   .flip { display: inline-flex; transform: rotate(180deg); }
   .mono { font-family: var(--font-mono, ui-monospace, monospace); word-break: break-all; }
   .section > .sub { margin: 0 0 8px; }
-  .row-sub.ok { color: var(--ok, var(--success, inherit)); }
-  .steps { margin: 0 0 8px 44px; padding: 10px 12px; border: 1px solid var(--line, rgba(127,127,127,.25)); border-radius: 10px; }
-  .steps p { margin: 0 0 6px; }
-  .steps ol { margin: 0 0 8px; padding-left: 20px; }
-  .path-row { display: flex; gap: 8px; align-items: center; }
+  .ok-mark { color: var(--ok-ink); display: inline-flex; vertical-align: -2px; }
+  .steps { margin: 0 0 var(--sp-8) var(--sp-48); padding: var(--sp-10) var(--sp-12); border: 1px solid var(--line); border-radius: var(--radius-md); }
+  .steps p { margin: 0 0 var(--sp-6); }
+  .steps ol { margin: 0 0 var(--sp-8); padding-left: var(--sp-20); }
+  .path-row { display: flex; gap: var(--sp-8); align-items: center; }
   .path-row code { flex: 1; min-width: 0; }
 </style>
