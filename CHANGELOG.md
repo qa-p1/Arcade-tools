@@ -5,6 +5,19 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Everywhere → **Browsers**: one row per browser on this computer with **Add to <browser>**. For Firefox, Zen and
+  LibreWolf it downloads the Mozilla-signed Arcade add-on and opens it in that browser, which asks "Add Arcade?".
+  For Chrome, Chromium, Edge, Brave and Vivaldi it unpacks the extension into a folder it keeps, copies the folder's
+  path and opens a page in that browser with the three steps left and copy buttons (browsers ignore
+  `chrome://extensions` from other programs). Each row says **Not added**, **Waiting
+  for you in <browser>** or **Connected** with the extension's version, and updates by itself while it waits.
+
+### Changed
+- Ships Arcade Link 1.1.3: the Arcade helper registers with Zen (and with Firefox whose profiles are in
+  `~/.config/mozilla`) through `~/.mozilla/native-messaging-hosts`, the folder they read; answers the extension's
+  quick answers, device list and connection check.
+
 ## [1.1.3] - 2026-11-25
 
 ### Changed

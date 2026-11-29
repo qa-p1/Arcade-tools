@@ -280,6 +280,8 @@ pub struct HelperState {
     pub running: Option<String>,
     pub file_managers: Vec<String>,
     pub browsers: Vec<String>,
+    /// Every browser installed for this user, with the extension's last ping (`arcade-helper status`, Link 1.1.3).
+    pub browser_list: serde_json::Value,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -317,6 +319,8 @@ pub struct Page {
     pub ask_where: bool,
     /// Jobs two or more installed apps do, and the user's default for each.
     pub jobs: Vec<JobRow>,
+    /// The browsers to add the Arcade extension to, and whether each is connected.
+    pub browsers: Vec<crate::browser_extension::BrowserRow>,
 }
 
 /// What the installed helper reports about itself (`arcade-helper status`).
@@ -339,6 +343,7 @@ pub fn helper_state(paths: &Paths) -> HelperState {
             .unwrap_or_default(),
             browsers: serde_json::from_value(v.get("browsers").cloned().unwrap_or_default())
                 .unwrap_or_default(),
+            browser_list: v.get("browserList").cloned().unwrap_or_default(),
         })
         .unwrap_or_default();
     if state.shipped.is_none() {
@@ -414,14 +419,76 @@ pub fn page(paths: &Paths) -> Page {
             }),
     );
     jobs.retain(|j| j.choices.len() > 1);
+    let helper = helper_state(paths);
+    let browsers = crate::browser_extension::rows(
+        &helper.browser_list,
+        &crate::browser_extension::opened(paths),
+    );
     Page {
-        helper: helper_state(paths),
+        browsers,
+        helper,
         pins,
         max_pins: MAX_PINS,
         output_folder: prefs.output_folder,
         ask_where: prefs.ask_where,
         jobs,
     }
+}
+
+/// "Add to <browser>": fetches the extension's latest release for that browser's family and opens it there (the
+/// extensions page for Chromium browsers, the signed add-on for Firefox and Zen), then remembers it opened it so the
+/// row waits for the extension's ping. `launch` starts a program (tests record it instead).
+pub fn add_browser(
+    paths: &Paths,
+    source: &crate::source::Source,
+    name: &str,
+    launch: &dyn Fn(&str, &[String]) -> Result<()>,
+) -> Result<crate::browser_extension::Added> {
+    use crate::browser_extension as ext;
+    let rows = ext::rows(&helper_state(paths).browser_list, &ext::opened(paths));
+    let row = rows
+        .iter()
+        .find(|r| r.name == name)
+        .ok_or_else(|| Error::new("usage", format!("{name} isn't installed for you.")))?;
+    let (version, path) = ext::fetch(source, paths, &row.family)?;
+    let chromium = row.family == "chromium";
+    let page = chromium.then(|| ext::extensions_page(name).to_string());
+    // Chromium browsers open a local page with the steps (they ignore chrome:// addresses on the command line);
+    // Firefox-family browsers open the signed add-on, which asks "Add Arcade?".
+    let target = match &page {
+        Some(address) => {
+            let setup = ext::folder(paths).join(format!(
+                "setup-{}.html",
+                name.to_lowercase().replace(' ', "-")
+            ));
+            std::fs::write(&setup, ext::setup_page(name, address, &path))?;
+            reqwest::Url::from_file_path(&setup)
+                .map_err(|_| Error::new("paths", "The setup page has no file address."))?
+                .to_string()
+        }
+        None => path.to_string_lossy().into_owned(),
+    };
+    let (program, args) = ext::command(name, &target, crate::release::Os::current(), ext::on_path)
+        .ok_or_else(|| Error::new("unavailable", format!("Arcade Tools can't find {name}'s program. Open {name} yourself and follow the steps.")))?;
+    launch(&program, &args)?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    ext::mark_opened(paths, name, now)?;
+    Ok(ext::Added {
+        browser: name.to_string(),
+        family: row.family.clone(),
+        version,
+        path: path.to_string_lossy().into_owned(),
+        page,
+    })
+}
+
+/// Starts a program for the user, detached from Tools.
+pub fn launch_detached(program: &str, args: &[String]) -> Result<()> {
+    arcade_link::client::spawn_detached(program, args)
+        .map_err(|e| Error::new("launch", format!("Couldn't start {program}: {e}")))
 }
 
 /// A change from the Everywhere page. The running helper sees `offers.json` change and rewrites its menu entries.

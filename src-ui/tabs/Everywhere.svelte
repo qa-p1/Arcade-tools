@@ -2,7 +2,7 @@
   import AppMark from '../components/AppMark.svelte';
   import { asFailure } from '../lib/controller';
   import Icon from '../components/Icon.svelte';
-  import { api, type EverywhereChange, type EverywherePage } from '../lib/api';
+  import { api, type EverywhereAdded, type EverywhereBrowser, type EverywhereChange, type EverywherePage } from '../lib/api';
 
   type Props = { active: boolean; run: (action: () => Promise<void>, label?: string) => void };
   let { active, run }: Props = $props();
@@ -39,6 +39,36 @@
     if (folder) await change({ kind: 'output', folder, askWhere: page.askWhere });
   }
 
+  // "Add to <browser>": what Tools did, per browser, so its row can show the step left.
+  let added = $state<Record<string, EverywhereAdded>>({});
+  let adding = $state<string | null>(null);
+  let copied = $state<string | null>(null);
+  async function copy(text: string, browser: string): Promise<void> {
+    try { await navigator.clipboard.writeText(text); copied = browser; } catch { copied = null; }
+  }
+  async function addTo(browser: EverywhereBrowser): Promise<void> {
+    adding = browser.name;
+    try {
+      const result = await api.everywhereAddBrowser(browser.name);
+      added = { ...added, [browser.name]: result };
+      if (result.family === 'chromium') await copy(result.path, browser.name);
+      page = await api.everywherePage();
+    } finally { adding = null; }
+  }
+  function status(browser: EverywhereBrowser): string {
+    if (browser.connected) return `Connected · extension ${browser.connected.extension}`;
+    if (browser.waiting) return `Waiting for you in ${browser.name}`;
+    if (!browser.reached) return helper?.running ? 'Not added' : 'Not added · start the helper first';
+    return 'Not added';
+  }
+  // While a browser waits for its one click, check every few seconds for its first ping.
+  const waiting = $derived((page?.browsers ?? []).some((browser) => browser.waiting));
+  $effect(() => {
+    if (!active || !waiting) return;
+    const timer = setInterval(() => { void api.everywherePage().then((next) => { page = next; }).catch(() => {}); }, 3000);
+    return () => clearInterval(timer);
+  });
+
   $effect(() => { if (active && !loaded && !loading && !error) void refresh(); });
 </script>
 
@@ -46,7 +76,7 @@
   <header class="page-head">
     <div>
       <h1>Everywhere</h1>
-      <p class="sub">Use your Arcade apps from your file manager's right-click menu, without opening them.</p>
+      <p class="sub">Use your Arcade apps from your file manager's right-click menu and your browser, without opening them.</p>
     </div>
     <div class="page-actions">
       <button type="button" class="btn" class:busy={loading} disabled={loading} onclick={() => run(refresh)}><Icon name="refresh" size={14} />Refresh</button>
@@ -79,12 +109,45 @@
           <span class="row-sub">{helper.fileManagers.length ? helper.fileManagers.join(', ') : 'None yet. The helper adds itself when it starts.'}</span>
         </span>
       </div>
-      <div class="row">
-        <span class="glyph-tile"><Icon name="link" size={18} /></span>
-        <span class="row-main">
-          <span class="row-title">Browsers</span>
-          <span class="row-sub">{helper.browsers.length ? helper.browsers.join(', ') : 'None yet. Browsers need the Arcade extension, which comes in a later update.'}</span>
-        </span>
+    </section>
+
+    <section class="section" aria-labelledby="everywhere-browsers-heading">
+      <div class="section-head"><h2 id="everywhere-browsers-heading">Browsers</h2></div>
+      <p class="sub">Add the Arcade extension to use your apps on pictures, links, videos, selected text and pages. Arcade Tools does the setup; your browser asks you once.</p>
+      {#if page.browsers.length === 0}
+        <div class="notice"><Icon name="info" /><span class="row-main">No supported browser found. Arcade works in Chrome, Chromium, Edge, Brave, Vivaldi, Firefox, Zen and LibreWolf.</span></div>
+      {/if}
+      <div class="list">
+        {#each page.browsers as browser (browser.name)}
+          {@const done = added[browser.name]}
+          <div class="row browser-row">
+            <span class="glyph-tile"><Icon name="globe" size={18} /></span>
+            <span class="row-main">
+              <span class="row-title">{browser.name}</span>
+              <span class="row-sub" class:ok={!!browser.connected} data-testid={`browser-status-${browser.name}`}>{#if browser.connected}<Icon name="check" size={12} /> {/if}{status(browser)}</span>
+            </span>
+            <button type="button" class="btn sm" class:primary={!browser.connected} class:busy={adding === browser.name} disabled={adding !== null}
+              onclick={() => run(() => addTo(browser), `Add to ${browser.name}`)}>{browser.connected ? 'Add again' : `Add to ${browser.name}`}</button>
+          </div>
+          {#if done && !browser.connected}
+            <div class="steps" role="status">
+              {#if done.family === 'chromium'}
+                <p>{browser.name} opened a page with these steps:</p>
+                <ol>
+                  <li>Go to <code class="mono">{done.page}</code> in {browser.name}'s address bar.</li>
+                  <li>Turn on <strong>Developer mode</strong> (top right of that page).</li>
+                  <li>Click <strong>Load unpacked</strong>, paste this folder's path and choose <strong>Select</strong>. {copied === browser.name ? 'The path is copied already.' : ''}</li>
+                </ol>
+                <div class="path-row">
+                  <code class="mono">{done.path}</code>
+                  <button type="button" class="btn sm" onclick={() => run(() => copy(done.path, browser.name))}><Icon name="copy" size={14} />Copy</button>
+                </div>
+              {:else}
+                <p>{browser.name} asks “Add Arcade?”. Click <strong>Add</strong>, and this row turns to Connected.</p>
+              {/if}
+            </div>
+          {/if}
+        {/each}
       </div>
     </section>
 
@@ -152,4 +215,10 @@
   .flip { display: inline-flex; transform: rotate(180deg); }
   .mono { font-family: var(--font-mono, ui-monospace, monospace); word-break: break-all; }
   .section > .sub { margin: 0 0 8px; }
+  .row-sub.ok { color: var(--ok, var(--success, inherit)); }
+  .steps { margin: 0 0 8px 44px; padding: 10px 12px; border: 1px solid var(--line, rgba(127,127,127,.25)); border-radius: 10px; }
+  .steps p { margin: 0 0 6px; }
+  .steps ol { margin: 0 0 8px; padding-left: 20px; }
+  .path-row { display: flex; gap: 8px; align-items: center; }
+  .path-row code { flex: 1; min-width: 0; }
 </style>

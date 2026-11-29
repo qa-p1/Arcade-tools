@@ -317,6 +317,24 @@ impl Source {
             .map_err(|_| Error::new("signature", "The release signature is not text."))
     }
 
+    /// One file of `repo`'s latest stable release, from github.com (outside the API's anonymous limit), at most
+    /// `limit` bytes. On a worker thread.
+    pub fn release_file(&self, repo: &str, name: &str, limit: u64) -> Result<Vec<u8>> {
+        if !repo.starts_with("qa-p1/") || name.contains('/') || name.contains("..") {
+            return Err(Error::new("source", "Not an Arcade release file."));
+        }
+        let url = self.web(&format!("{repo}/releases/latest/download/{name}"))?;
+        let mut response = self.response(url.as_str())?;
+        let mut bytes = Vec::new();
+        response.by_ref().take(limit + 1).read_to_end(&mut bytes)?;
+        if bytes.len() as u64 > limit {
+            return Err(Error::new(
+                "too_large",
+                format!("{name} is larger than expected."),
+            ));
+        }
+        Ok(bytes)
+    }
     /// Bounded release history, fetched explicitly on a worker.
     pub fn release_history(&self, repo: &str) -> Result<serde_json::Value> {
         crate::catalog::allowed_repo(repo)?;

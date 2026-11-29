@@ -304,6 +304,11 @@ impl Fingerprint {
     }
 }
 impl Manager {
+    /// Where releases come from (GitHub, or the loopback test server).
+    pub fn source(&self) -> &Source {
+        &self.source
+    }
+
     /// Construct without I/O; safe on any thread. All manager I/O methods below
     /// are synchronous and must be invoked on worker threads.
     pub fn new(paths: Paths, source: Source) -> Self {
