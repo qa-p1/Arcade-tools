@@ -861,7 +861,7 @@ fn copy_object(source: &Path, destination: &Path) -> Result<()> {
     } else if meta.is_dir() {
         #[cfg(target_os = "macos")]
         if source.extension().is_some_and(|e| e == "app") {
-            let status = std::process::Command::new("ditto")
+            let status = arcade_link::process::command("ditto")
                 .arg(source)
                 .arg(destination)
                 .status()?;

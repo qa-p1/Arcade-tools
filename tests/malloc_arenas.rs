@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)] // Tests start programs directly; the no-console rule is for the app.
 #![cfg(all(target_os = "linux", target_env = "gnu"))]
 //! Tools caps glibc's malloc arenas for itself and the WebKit processes it starts (DECISIONS.md D18; Link's cap
 //! since D21): they inherit `MALLOC_ARENA_MAX`, apps and installers Tools starts do not. Link's own U1 test covers

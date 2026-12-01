@@ -152,7 +152,7 @@ pub fn start(path: &Path) -> Result<()> {
 /// The version a helper program reports (`arcade-helper --version` prints `arcade-helper 1.1.0`).
 pub fn version_of(program: &Path) -> Option<String> {
     let out = retry_busy(|| {
-        std::process::Command::new(program)
+        arcade_link::process::command(program)
             .arg("--version")
             .output()
     })
@@ -218,7 +218,7 @@ pub fn remove(paths: &Paths, tools: &Path) -> Result<()> {
         return Ok(());
     };
     let out = retry_busy(|| {
-        std::process::Command::new(&program)
+        arcade_link::process::command(&program)
             .args(["integrate", "--remove"])
             .output()
     })
@@ -330,7 +330,7 @@ pub fn helper_state(paths: &Paths) -> HelperState {
     };
     let program = installed(paths, &shipped);
     let program = if program.is_file() { program } else { shipped };
-    let mut state = retry_busy(|| std::process::Command::new(&program).arg("status").output())
+    let mut state = retry_busy(|| arcade_link::process::command(&program).arg("status").output())
         .ok()
         .filter(|o| o.status.success())
         .and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok())

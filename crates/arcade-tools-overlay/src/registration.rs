@@ -117,7 +117,7 @@ static HANDLER: std::sync::Once = std::sync::Once::new();
 pub fn register(accelerator: &str) -> Result<Registration, String> {
     let executable = overlay_executable();
     register_with_handler(accelerator, move || {
-        if let Ok(mut child) = std::process::Command::new(&executable)
+        if let Ok(mut child) = arcade_link::process::command(&executable)
             .arg("--toggle")
             .spawn()
         {

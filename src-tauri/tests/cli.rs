@@ -1,4 +1,5 @@
 //! The command line in ARCADE_APP.md (CLI-1..4), run against the built binary in an empty profile with no display.
+#![allow(clippy::disallowed_methods)] // Tests start programs directly; the no-console rule is for the app.
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};

@@ -2,7 +2,7 @@
 use super::{hyprland, HotKey, Modifiers};
 use std::{
     io::Read,
-    process::{Command, Stdio},
+    process::Stdio,
     time::Duration,
 };
 
@@ -56,7 +56,7 @@ pub(super) fn register(key: HotKey, executable: &std::path::Path) -> Result<Acti
 }
 
 fn command(args: &[String]) -> Result<String, String> {
-    let mut child = Command::new("hyprctl")
+    let mut child = arcade_link::process::command("hyprctl")
         .args(args)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

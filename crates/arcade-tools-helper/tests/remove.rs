@@ -1,5 +1,6 @@
 //! Removing Tools with the helper running leaves no menu entry behind (Gates, `scripts/verify-helper.py`, found them
 //! all back: the running helper rewrote its menus when Tools removed the catalog and its card under it).
+#![allow(clippy::disallowed_methods)] // Tests start programs directly; the no-console rule is for the app.
 #![cfg(target_os = "linux")]
 
 use std::path::{Path, PathBuf};

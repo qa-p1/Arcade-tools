@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)] // Tests start programs directly; the no-console rule is for the app.
 #![cfg(target_os = "linux")]
 mod support;
 use arcade_tools_core::manager::{LaunchMode, Manager, Operation, Request};

@@ -136,6 +136,8 @@ pub fn read_machine(overrides: &labels::UserLabels) -> WmReport {
 }
 
 pub(crate) fn query(program: &str, args: &[&str]) -> Result<String, String> {
+    // Hyprland and window-manager tools, which run only in a Linux desktop session (no console there).
+    #[allow(clippy::disallowed_methods)]
     let mut command = std::process::Command::new(program);
     command.args(args);
     crate::runtime::command_output(&mut command, std::time::Duration::from_millis(500))

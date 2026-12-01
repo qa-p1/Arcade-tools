@@ -24,7 +24,7 @@ impl CommandSpec {
     /// Blocking child-process work on a worker thread. Environment overrides
     /// stay scoped to this process and never reach persistent config files.
     pub fn run(&self, paths: &Paths) -> Result<()> {
-        let mut command = Command::new(&self.program);
+        let mut command = arcade_link::process::command(&self.program);
         #[cfg(windows)]
         if let Some(tail) = self.nsis_tail() {
             use std::os::windows::process::CommandExt;
@@ -110,7 +110,7 @@ fn spawn_detached_with(
     args: &[String],
     clean_environment: bool,
 ) -> Result<()> {
-    let mut command = Command::new(executable);
+    let mut command = arcade_link::process::command(executable);
     if clean_environment {
         child_environment(&mut command, paths);
     } else {
@@ -860,7 +860,7 @@ fn set_autostart_entry(
                 ));
             }
             #[cfg(target_os = "linux")]
-            if Command::new("desktop-file-validate")
+            if arcade_link::process::command("desktop-file-validate")
                 .arg(&path)
                 .output()
                 .is_ok_and(|r| !r.status.success())
@@ -886,7 +886,7 @@ fn set_autostart_entry(
     {
         let key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
         let name = windows_run_name(id);
-        let previous = Command::new("reg.exe")
+        let previous = arcade_link::process::command("reg.exe")
             .args(["query", key, "/v", name])
             .output()?;
         fs::create_dir_all(paths.state())?;
@@ -907,7 +907,7 @@ fn set_autostart_entry(
             }
             .run(paths)?;
         }
-        let saved = Command::new("reg.exe")
+        let saved = arcade_link::process::command("reg.exe")
             .args(["query", key, "/v", name])
             .output()?;
         if saved.status.success() != enabled
@@ -1001,7 +1001,7 @@ pub fn desktop_owned(text: &str, id: &str) -> bool {
 fn delete_run_value(paths: &Paths, id: &str) -> Result<()> {
     let key = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
     let name = windows_run_name(id);
-    if Command::new("reg.exe")
+    if arcade_link::process::command("reg.exe")
         .args(["query", key, "/v", name])
         .output()?
         .status
@@ -1065,7 +1065,7 @@ pub fn autostart_enabled(paths: &Paths, id: &str) -> bool {
     #[cfg(windows)]
     {
         let _ = paths;
-        Command::new("reg.exe")
+        arcade_link::process::command("reg.exe")
             .args([
                 "query",
                 r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",

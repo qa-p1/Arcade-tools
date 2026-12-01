@@ -5,6 +5,13 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Windows: no more console windows.** Every program Tools starts (installers' helpers, `reg.exe`, PowerShell,
+  engine checks, the Arcade helper, update and maintenance steps) now starts without a console window. Before, each
+  one flashed a window, and the ones that kept running kept theirs open, so they stacked up on screen. A lint now
+  rejects starting a program any other way, so it can't come back. Needs Arcade Link 1.1.4.
+
 ## [1.1.4] - 2026-11-29
 
 ### Added

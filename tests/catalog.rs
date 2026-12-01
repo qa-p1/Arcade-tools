@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)] // Tests start programs directly; the no-console rule is for the app.
 mod support;
 use arcade_tools_core::{
     catalog::{Catalog, CatalogClient, CATALOG_URL, SNAPSHOT},

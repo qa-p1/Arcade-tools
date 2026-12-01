@@ -56,7 +56,7 @@ fn validate(path: &Path, expected: &str, os: Os) -> Result<()> {
             Os::Windows => None,
         };
         if let Some((program, args)) = command {
-            match std::process::Command::new(program).args(args).output() {
+            match arcade_link::process::command(program).args(args).output() {
                 Ok(output) if !output.status.success() => {
                     return Err(Error::new("autostart", "Saved login entry is invalid."))
                 }
