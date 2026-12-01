@@ -1,10 +1,6 @@
 //! Runtime-only Hyprland binds; no configuration or startup files are written.
 use super::{hyprland, HotKey, Modifiers};
-use std::{
-    io::Read,
-    process::Stdio,
-    time::Duration,
-};
+use std::{io::Read, process::Stdio, time::Duration};
 
 pub(super) struct Active;
 impl Drop for Active {

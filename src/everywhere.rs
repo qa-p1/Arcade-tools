@@ -330,22 +330,24 @@ pub fn helper_state(paths: &Paths) -> HelperState {
     };
     let program = installed(paths, &shipped);
     let program = if program.is_file() { program } else { shipped };
-    let mut state = retry_busy(|| arcade_link::process::command(&program).arg("status").output())
-        .ok()
-        .filter(|o| o.status.success())
-        .and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok())
-        .map(|v| HelperState {
-            shipped: v.get("version").and_then(Value::as_str).map(str::to_string),
-            running: v.get("running").and_then(Value::as_str).map(str::to_string),
-            file_managers: serde_json::from_value(
-                v.get("fileManagers").cloned().unwrap_or_default(),
-            )
+    let mut state = retry_busy(|| {
+        arcade_link::process::command(&program)
+            .arg("status")
+            .output()
+    })
+    .ok()
+    .filter(|o| o.status.success())
+    .and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok())
+    .map(|v| HelperState {
+        shipped: v.get("version").and_then(Value::as_str).map(str::to_string),
+        running: v.get("running").and_then(Value::as_str).map(str::to_string),
+        file_managers: serde_json::from_value(v.get("fileManagers").cloned().unwrap_or_default())
             .unwrap_or_default(),
-            browsers: serde_json::from_value(v.get("browsers").cloned().unwrap_or_default())
-                .unwrap_or_default(),
-            browser_list: v.get("browserList").cloned().unwrap_or_default(),
-        })
-        .unwrap_or_default();
+        browsers: serde_json::from_value(v.get("browsers").cloned().unwrap_or_default())
+            .unwrap_or_default(),
+        browser_list: v.get("browserList").cloned().unwrap_or_default(),
+    })
+    .unwrap_or_default();
     if state.shipped.is_none() {
         state.shipped = version_of(&program);
     }
