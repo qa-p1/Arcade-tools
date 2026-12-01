@@ -117,6 +117,8 @@ pub fn query() -> Result<Option<Vec<RuntimeBind>>, String> {
     {
         return Ok(None);
     }
+    // Hyprland and window-manager tools, which run only in a Linux desktop session (no console there).
+    #[allow(clippy::disallowed_methods)]
     let mut command = Command::new("hyprctl");
     command.args(["binds", "-j"]);
     let output = command_output(&mut command, Duration::from_secs(1))?;
@@ -174,6 +176,7 @@ pub(crate) fn command_output(command: &mut Command, timeout: Duration) -> Result
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_methods)]
 mod tests {
     use super::*;
 

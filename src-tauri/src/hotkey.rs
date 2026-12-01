@@ -59,7 +59,7 @@ pub fn launch_overlay() -> Result<()> {
 pub fn run_overlay() -> Result<()> {
     let path = overlay_path()
         .ok_or_else(|| Error::new("overlay", "The shortcut overlay is not installed."))?;
-    let status = std::process::Command::new(&path)
+    let status = arcade_link::process::command(&path)
         .arg("--toggle")
         .stdin(std::process::Stdio::null())
         .status()

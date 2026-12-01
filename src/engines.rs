@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::ffi::OsStr;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::Duration;
 
 pub const VERSION_TIMEOUT: Duration = Duration::from_secs(2);
@@ -232,7 +232,7 @@ fn version_output(binary: &Path, args: &[String], timeout: Duration) -> Result<S
     // stdout. Only 64 KiB per stream is read; the child is killed/reaped at timeout.
     let mut stdout = tempfile::tempfile()?;
     let mut stderr = tempfile::tempfile()?;
-    let mut command = Command::new(binary);
+    let mut command = arcade_link::process::command(binary);
     // Probe the engine as the user would run it, not with Tools' AppImage libraries.
     arcade_link::childenv::sanitize(&mut command);
     command
@@ -240,11 +240,6 @@ fn version_output(binary: &Path, args: &[String], timeout: Duration) -> Result<S
         .stdin(Stdio::null())
         .stdout(stdout.try_clone()?)
         .stderr(stderr.try_clone()?);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x08000000); // CREATE_NO_WINDOW
-    }
     let mut child = command.spawn()?;
     let status = match wait_polling(&mut child, timeout) {
         Ok(Some(status)) => status,

@@ -6,7 +6,7 @@ use std::{
     collections::HashSet,
     fs,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::Stdio,
     time::{Duration, Instant},
 };
 
@@ -108,7 +108,7 @@ fn run_command(
     use std::io::{Read, Seek, SeekFrom};
     let mut output = tempfile::tempfile()?;
     let mut errors = tempfile::tempfile()?;
-    let mut command = Command::new(executable);
+    let mut command = arcade_link::process::command(executable);
     crate::platform::child_environment(&mut command, paths);
     let mut child = command
         .args(arguments)

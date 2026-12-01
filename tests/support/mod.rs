@@ -1,3 +1,4 @@
+#![allow(clippy::disallowed_methods)] // Tests start programs directly; the no-console rule is for the app.
 #![allow(dead_code)]
 #[cfg(target_os = "linux")]
 pub mod hub;
