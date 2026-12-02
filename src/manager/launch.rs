@@ -121,4 +121,48 @@ impl Manager {
         let resume = self.stop_peer(id, registry.get(id), &request, true)?;
         self.launch_inner(id, resume.or(mode).unwrap_or(LaunchMode::Foreground))
     }
+    /// The installed apps (not Tools) whose Link endpoint answers now.
+    pub fn running_ids(&self) -> Vec<String> {
+        let Ok(catalog) = self.catalog() else {
+            return Vec::new();
+        };
+        catalog
+            .apps
+            .iter()
+            .map(|app| app.id.clone())
+            .filter(|id| id != ids::TOOLS)
+            .filter(|id| Client::connect(&self.paths.link, id, &me()).is_ok())
+            .collect()
+    }
+    /// Starts again, in the background, the apps of `before` that stopped while
+    /// an install or update ran. Another app's installer can close a running
+    /// app (a Windows PC had Clipboard and Find closed during a bundle install,
+    /// and their shortcuts stopped working). The app the operation was about,
+    /// `except`, resumes on its own. Returns the apps it started.
+    pub fn restore_stopped(&self, before: &[String], except: Option<&str>) -> Vec<String> {
+        let stopped: Vec<&String> = before
+            .iter()
+            .filter(|id| Some(id.as_str()) != except)
+            .filter(|id| Client::connect(&self.paths.link, id, &me()).is_err())
+            .collect();
+        if stopped.is_empty() {
+            return Vec::new();
+        }
+        // An app that is still closing holds its single-instance lock briefly.
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        stopped
+            .into_iter()
+            .filter(|id| match self.launch(id, LaunchMode::Background) {
+                Ok(()) => true,
+                Err(error) => {
+                    eprintln!(
+                        "Couldn't start {id} again after the update: {}",
+                        error.message
+                    );
+                    false
+                }
+            })
+            .cloned()
+            .collect()
+    }
 }
