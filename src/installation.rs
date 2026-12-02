@@ -80,7 +80,12 @@ pub fn retain(
 
 /// The installers folder for one app.
 pub fn installers(paths: &Paths, id: &str) -> PathBuf {
-    paths.cache.join("arcade/tools/installers").join(id)
+    paths
+        .cache
+        .join("arcade")
+        .join("tools")
+        .join("installers")
+        .join(id)
 }
 
 /// Retention (TL-7): keep the installed package and the one rollback package for `id`, remove every other

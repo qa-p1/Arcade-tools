@@ -281,7 +281,7 @@ impl Manager {
         }
         let result = self.uninstall(&record, plan.remove_data)?;
         if plan.remove_data {
-            let cache = self.paths.cache.join("arcade/tools");
+            let cache = self.paths.cache.join("arcade").join("tools");
             self.paths.guard(&cache)?;
             platform::remove(&cache)?;
         }

@@ -5,6 +5,24 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.6] - 2026-12-02
+
+### Fixed
+
+- **Updating Tools on Windows no longer fails with "file in use".** The update now waits for the Arcade helper to
+  actually exit, not just to say it is quitting, and ends anything still running from Tools' folder before the
+  setup runs.
+- **Automatic repair works for apps installed in `%LOCALAPPDATA%\Programs`.** It said they needed "a permanent
+  installed app" because Windows' cache folder is all of `%LOCALAPPDATA%`, so every installed app looked temporary.
+- An update that failed is no longer skipped forever after you install it by hand: the "rolled back" mark clears
+  once that version (or a newer one) is installed.
+- The copies a finished self-update ran from (`helpers\tools-helper-*`, about 24 MB each) are removed.
+- Paths under Tools' cache are built one folder at a time, so Windows paths no longer mix `/` and `\`.
+
+### Changed
+
+- README: the apps are made on Linux (Hyprland); contributions for other systems are welcome.
+
 ## [1.1.5] - 2026-12-01
 
 ### Fixed

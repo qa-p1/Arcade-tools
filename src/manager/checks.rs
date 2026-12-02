@@ -92,6 +92,17 @@ impl Manager {
         let Some(skipped) = self.preferences()?.updates.rolled_back.get(id).cloned() else {
             return Ok(None);
         };
+        // Installed since (by hand, or a later update): the mark has done its job.
+        let installed = self.record(id).ok().flatten().map(|record| record.version);
+        if let (Some(Ok(installed)), Ok(marked)) = (
+            installed.as_deref().map(semver::Version::parse),
+            semver::Version::parse(&skipped),
+        ) {
+            if installed >= marked {
+                self.remember_rollback(id, Operation::Update, None);
+                return Ok(None);
+            }
+        }
         let state = self.update_state()?;
         let latest = state.apps.get(id).and_then(|app| {
             app.latest
@@ -375,7 +386,9 @@ impl Manager {
         let path = self
             .paths
             .cache
-            .join("arcade/tools/releases")
+            .join("arcade")
+            .join("tools")
+            .join("releases")
             .join(id)
             .join(format!("{}.json", channel.as_str()));
         let cache: Option<crate::release::ReleaseCache> =
@@ -426,7 +439,9 @@ impl Manager {
         let path = self
             .paths
             .cache
-            .join("arcade/tools/releases")
+            .join("arcade")
+            .join("tools")
+            .join("releases")
             .join(id)
             .join(format!("{}.json", channel.as_str()));
         let bytes = crate::catalog::read_bounded(&path, 6 * 1024 * 1024).ok()?;
