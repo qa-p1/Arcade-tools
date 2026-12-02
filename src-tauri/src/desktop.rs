@@ -1159,10 +1159,16 @@ async fn operate(app: AppHandle, request: Request) -> Result<String> {
     state.cancellable.store(true, Ordering::SeqCst);
     worker(move || {
         let _active = Active(state.clone());
-        let result = state.manager()?.operate(&request, &state.cancel, &mut |progress| {
+        let manager = state.manager()?;
+        let running = manager.running_ids();
+        let result = manager.operate(&request, &state.cancel, &mut |progress| {
             state.cancellable.store(progress.cancellable, Ordering::SeqCst);
             let _ = app.emit("operation-progress", &progress);
         });
+        let restarted = manager.restore_stopped(&running, Some(&request.id));
+        if !restarted.is_empty() {
+            eprintln!("Started again after {}: {}", request.id, restarted.join(", "));
+        }
         audit(&app, json!({"event":"operation", "id":request.id, "operation":request.operation, "ok":result.is_ok()}));
         let _ = app.emit("registry-changed", ()); result
     }).await

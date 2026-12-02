@@ -651,23 +651,38 @@ pub async fn install_catalog_bundle(
                 "Choose distinct apps from the bundle.",
             ));
         }
-        let mut results = Vec::new();
-        for id in app_ids {
-            let request = Request {
-                id,
-                operation: Operation::Install,
-                mode: Some(LaunchMode::Background),
-                remove_data: false,
-                app_closed: false,
-                channel: None,
-                version: None,
-            };
-            results.push(
-                manager.operate(&request, &state.cancel, &mut |p| progress(&app, &state, p))?,
+        // Apps running now, plus each app the bundle installs (it starts in the
+        // background), are started again if a later install closes them.
+        let mut running = manager.running_ids();
+        running.extend(app_ids.iter().cloned());
+        let install = || -> Result<Vec<String>> {
+            let mut results = Vec::new();
+            for id in app_ids {
+                let request = Request {
+                    id,
+                    operation: Operation::Install,
+                    mode: Some(LaunchMode::Background),
+                    remove_data: false,
+                    app_closed: false,
+                    channel: None,
+                    version: None,
+                };
+                results.push(
+                    manager.operate(&request, &state.cancel, &mut |p| progress(&app, &state, p))?,
+                );
+                let _ = app.emit("registry-changed", ());
+            }
+            Ok(results)
+        };
+        let results = install();
+        let restarted = manager.restore_stopped(&running, None);
+        if !restarted.is_empty() {
+            eprintln!(
+                "Started again after the bundle install: {}",
+                restarted.join(", ")
             );
-            let _ = app.emit("registry-changed", ());
         }
-        Ok(results)
+        results
     })
     .await
 }

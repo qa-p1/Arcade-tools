@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.7] - 2026-12-02
+
+### Fixed
+
+- **Apps that were running before an install or update are started again (in the background) if they were closed
+  along the way.** On a Windows PC, Clipboard and Find were closed during a bundle install and stayed closed, so
+  their shortcuts did nothing. The app being updated still reopens the way it was.
+
 ## [1.1.6] - 2026-12-02
 
 ### Fixed
