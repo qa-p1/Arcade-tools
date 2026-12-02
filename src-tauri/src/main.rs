@@ -278,6 +278,7 @@ fn prepare_folders(args: &[String]) {
     for (from, reason) in &migration.kept {
         eprintln!("Left {} in place: {reason}", from.display());
     }
+    helpers::remove_old_copies(&paths);
 }
 
 fn may_migrate_folders(args: &[String]) -> bool {

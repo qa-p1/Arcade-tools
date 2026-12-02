@@ -90,8 +90,17 @@ pub fn stop(paths: &Paths) -> Result<bool> {
     if status(paths).is_some_and(|s| busy(&s)) {
         return Ok(false);
     }
-    arcade_link::install::quit_running(&paths.link, HELPER_ID, Duration::from_secs(10))
+    let pid = arcade_link::endpoint::read(&paths.link, HELPER_ID)
+        .ok()
+        .map(|e| e.pid);
+    let quit = arcade_link::install::quit_running(&paths.link, HELPER_ID, Duration::from_secs(10))
         .map_err(|e| Error::new("helper", format!("The Arcade helper did not stop: {e}")))?;
+    // quit_running returns once the endpoint is gone, while the process may still be exiting; on Windows its
+    // program stays locked until it has, and an update that replaced it then failed with "file in use" (os error 32).
+    if let (true, Some(pid)) = (quit, pid) {
+        crate::manager::wait_for_exit(pid)
+            .map_err(|e| Error::new("helper", format!("The Arcade helper did not stop: {e}")))?;
+    }
     Ok(true)
 }
 

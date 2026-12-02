@@ -31,6 +31,24 @@ pub fn launch(paths: &Paths, operation: &str, plan: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Removes the copies earlier self-updates ran from (`helpers/tools-helper-*`). A copy that still runs is locked on
+/// Windows and is left for next time.
+pub fn remove_old_copies(paths: &Paths) {
+    let Ok(entries) = std::fs::read_dir(paths.state().join("helpers")) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with("tools-helper-")
+            && entry.path().is_dir()
+        {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
 pub fn run(args: &[String]) -> Option<Result<()>> {
     let operation = args.get(1)?.as_str();
     if !matches!(

@@ -11,6 +11,8 @@
   <a href="https://github.com/qa-p1/Arcade-tools/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/qa-p1/Arcade-tools/ci.yml?branch=main&label=CI" alt="CI status"></a>
 </p>
 
+> **Made on Linux.** The owner develops the Arcade apps on Linux, mainly on Hyprland, and that is where they are used every day and work best. Windows and macOS builds are published too, but they get much less testing. If something does not work on your system, issues and pull requests are welcome.
+
 ---
 
 Arcade Tools is the optional home for Box, Lens, Look, Wheel, Clipboard, Find and Shelf. Browse the catalog, install bundles, adopt existing installations, update and roll back apps, host their tray menus, find shortcuts, and read guides without leaving Tools. **Tools is optional:** every app also works independently and can be installed by hand.

@@ -256,7 +256,7 @@ pub fn transient(paths: &Paths, path: &Path) -> bool {
     let under_home = path.starts_with(&paths.home);
     path.starts_with(paths.home.join("Downloads"))
         || path.starts_with(paths.home.join("tmp"))
-        || path.starts_with(&paths.cache)
+        || path.starts_with(paths.transient_cache())
         || path.to_string_lossy().contains("AppTranslocation")
         || ((!paths.isolated || !under_home)
             && (path.starts_with(std::env::temp_dir())

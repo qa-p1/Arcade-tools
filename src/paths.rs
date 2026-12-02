@@ -88,6 +88,15 @@ impl Paths {
     pub fn state(&self) -> PathBuf {
         self.own().data
     }
+    /// The cache folder whose contents count as temporary. On Windows the user cache folder is all of
+    /// %LOCALAPPDATA%, which holds installed apps too (`Programs`), so only Tools' own cache counts there.
+    pub fn transient_cache(&self) -> PathBuf {
+        if cfg!(windows) && !self.isolated {
+            self.own().cache
+        } else {
+            self.cache.clone()
+        }
+    }
     pub fn downloads(&self) -> PathBuf {
         self.own().cache.join("downloads")
     }

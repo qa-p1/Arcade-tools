@@ -285,6 +285,17 @@ impl Manager {
                 std::thread::sleep(Duration::from_millis(500));
             }
         }
+        // Anything else still running from Tools' folder (a helper an earlier Tools left behind, the overlay) keeps
+        // its program locked on Windows: give it a moment, then end it.
+        if cfg!(windows) {
+            if let Some(dir) = plan.expected_path.parent() {
+                for ended in end_programs_in(dir, Duration::from_secs(5)) {
+                    eprintln!(
+                        "Self-update: ended {ended}, which was still running from Tools' folder"
+                    );
+                }
+            }
+        }
         let old = self.record(ids::TOOLS)?.ok_or_else(|| {
             Error::new("unmanaged", "Tools installation disappeared after staging.")
         })?;
@@ -378,5 +389,57 @@ impl Manager {
             eprintln!("Self-update history: {error}");
         }
         result
+    }
+}
+
+/// Waits up to `grace` for the processes whose program is inside `dir` (other than this one) to exit, then ends the
+/// rest. Returns the programs it ended.
+fn end_programs_in(dir: &std::path::Path, grace: Duration) -> Vec<String> {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+    let dir = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let me = std::process::id();
+    let deadline = Instant::now() + grace;
+    loop {
+        let mut system = System::new();
+        system.refresh_processes_specifics(
+            ProcessesToUpdate::All,
+            true,
+            ProcessRefreshKind::nothing()
+                .with_exe(UpdateKind::OnlyIfNotSet)
+                .without_tasks(),
+        );
+        let running: Vec<_> = system
+            .processes()
+            .values()
+            .filter(|process| process.pid().as_u32() != me)
+            .filter(|process| {
+                process.exe().is_some_and(|exe| {
+                    std::fs::canonicalize(exe)
+                        .unwrap_or_else(|_| exe.to_path_buf())
+                        .starts_with(&dir)
+                })
+            })
+            .collect();
+        if running.is_empty() {
+            return Vec::new();
+        }
+        if Instant::now() >= deadline {
+            let ended: Vec<String> = running
+                .iter()
+                .filter(|process| process.kill())
+                .map(|process| {
+                    format!(
+                        "{} (pid {})",
+                        process.name().to_string_lossy(),
+                        process.pid()
+                    )
+                })
+                .collect();
+            for process in &running {
+                let _ = crate::manager::wait_for_exit(process.pid().as_u32());
+            }
+            return ended;
+        }
+        std::thread::sleep(Duration::from_millis(100));
     }
 }
