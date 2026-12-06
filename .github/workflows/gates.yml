@@ -281,7 +281,7 @@ jobs:
   # Tier 1 (headless Hyprland) blocks on any failure; Tier 2 (sway, KWin, Mutter, X11) on a crash or data loss.
   desktop:
     needs: published
-    uses: qa-p1/Arcade-Link/.github/workflows/desktop-e2e.yml@v1.1.2
+    uses: qa-p1/Arcade-Link/.github/workflows/desktop-e2e.yml@v1.2.0
     with:
       name: tools
       test: tests/desktop/tools_desktop.py
@@ -290,7 +290,7 @@ jobs:
       link-ref: v1.1.2
   desktop-tier2:
     needs: published
-    uses: qa-p1/Arcade-Link/.github/workflows/desktop-tier2.yml@v1.1.2
+    uses: qa-p1/Arcade-Link/.github/workflows/desktop-tier2.yml@v1.2.0
     with:
       artifact: gate-appimage
       show: --settings
