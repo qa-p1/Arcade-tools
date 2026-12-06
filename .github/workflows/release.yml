@@ -147,7 +147,7 @@ jobs:
     needs: [prepare, bundle, ci]
     permissions:
       contents: write
-    uses: qa-p1/Arcade-Link/.github/workflows/app-publish.yml@v1.1.2
+    uses: qa-p1/Arcade-Link/.github/workflows/app-publish.yml@v1.2.0
     with:
       app: arcade.tools
       version: ${{ needs.prepare.outputs.version }}
