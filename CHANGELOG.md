@@ -5,8 +5,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-08
+
 ### Added
 
+- **The fleet's next update-signing key.** Tools now trusts a second key (minisign key id 77572AEF081320ED) next to
+  the current one. Arcade Control is the first app signed with it; the other apps move to it at the next rotation.
 - **Arcade Control.** Tools installs, updates, repairs and removes Control like the other Arcade apps once its
   catalog entry is live, and shows its shortcut sheet from its docs. Control runs on demand, so its tray menu always
   offers "Open Arcade Control", never "Not running", and "Start all Arcade apps" leaves it alone.
