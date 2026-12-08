@@ -121,6 +121,9 @@ macro_rules! glyphs {
                 }
                 "arcade.shelf" => include_bytes!(concat!(env!("OUT_DIR"), "/shelf", $extension)),
                 "arcade.find" => include_bytes!(concat!(env!("OUT_DIR"), "/find", $extension)),
+                "arcade.control" => {
+                    include_bytes!(concat!(env!("OUT_DIR"), "/control", $extension))
+                }
                 _ => include_bytes!(concat!(env!("OUT_DIR"), "/tools", $extension)),
             }
         }

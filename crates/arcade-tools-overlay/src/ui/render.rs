@@ -834,6 +834,7 @@ fn glyph(id: &str) -> &'static [u8] {
         "arcade.clipboard" => include_bytes!(concat!(env!("OUT_DIR"), "/clipboard.rgba")),
         "arcade.find" => include_bytes!(concat!(env!("OUT_DIR"), "/find.rgba")),
         "arcade.shelf" => include_bytes!(concat!(env!("OUT_DIR"), "/shelf.rgba")),
+        "arcade.control" => include_bytes!(concat!(env!("OUT_DIR"), "/control.rgba")),
         _ => include_bytes!(concat!(env!("OUT_DIR"), "/tools.rgba")),
     }
 }

@@ -18,6 +18,7 @@ pub fn build_from(root: &Path) {
         "clipboard",
         "shelf",
         "find",
+        "control",
         "tools",
     ] {
         let pixmap = render(root, id, &grey, 32);

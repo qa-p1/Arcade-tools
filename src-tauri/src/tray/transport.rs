@@ -24,7 +24,10 @@ pub fn call(
     let mut client =
         match Client::connect_with(locations, &manifest.id, &me(), Duration::from_millis(500)) {
             Ok(client) => client,
-            Err(error) if error.code == ErrorCode::NotRunning && *command == PeerCommand::Open => {
+            Err(error)
+                if error.code == ErrorCode::NotRunning
+                    && matches!(command, PeerCommand::Open | PeerCommand::ControlPage(_)) =>
+            {
                 client::launch_and_connect(locations, manifest, &me())?
             }
             Err(error) => return Err(error),
