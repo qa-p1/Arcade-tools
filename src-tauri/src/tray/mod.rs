@@ -336,6 +336,18 @@ impl Service {
             self.updates.load(Ordering::Relaxed),
             crate::hotkey::overlay_path().is_some(),
         );
+        let model = if registry.get(ids::CONTROL).is_some() {
+            model.with_system_updates(
+                control_updates(
+                    &arcade_link::paths::app_dirs(ids::CONTROL)
+                        .cache
+                        .join("updates.json"),
+                ),
+                &self.preferences(),
+            )
+        } else {
+            model
+        };
         if let Some(renderer) = self
             .renderer
             .lock()
@@ -359,11 +371,9 @@ impl Service {
             Action::Login { app, enabled } => self.manager.start_at_login(&app, enabled)?,
             Action::StartAll => {
                 let registry = self.registry.snapshot();
-                for app in registry
-                    .apps()
-                    .iter()
-                    .filter(|a| ids::APPS.contains(&a.id.as_str()))
-                {
+                for app in registry.apps().iter().filter(|a| {
+                    ids::APPS.contains(&a.id.as_str()) && !model::ON_DEMAND.contains(&a.id.as_str())
+                }) {
                     // Start all keeps already-running apps in their current mode.
                     if Client::connect_with(
                         &self.manager.paths.link,
@@ -519,4 +529,31 @@ pub fn configure_shortcut_sources(app: AppHandle, catalog: PathBuf, docs: PathBu
         .ok_or_else(|| Error::new("initializing", "The shortcut worker is starting."))?;
     service.set_sources(catalog, docs);
     Ok(())
+}
+
+/// The update count Arcade Control's daily check wrote; 0 when it hasn't run or the file can't be read.
+fn control_updates(path: &std::path::Path) -> usize {
+    std::fs::read(path)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+        .and_then(|value| value.get("count")?.as_u64())
+        .map_or(0, |count| count as usize)
+}
+
+#[cfg(test)]
+mod control_tests {
+    #[test]
+    fn reads_controls_update_count() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("updates.json");
+        assert_eq!(super::control_updates(&file), 0);
+        std::fs::write(
+            &file,
+            r#"{"schema":1,"checkedAt":1,"count":7,"updates":[]}"#,
+        )
+        .unwrap();
+        assert_eq!(super::control_updates(&file), 7);
+        std::fs::write(&file, "not json").unwrap();
+        assert_eq!(super::control_updates(&file), 0);
+    }
 }

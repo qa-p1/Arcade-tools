@@ -138,6 +138,9 @@ html[data-theme="dark"][data-app="arcade.shelf"], html[data-theme="dark"] [data-
 [data-app="arcade.find"] { --accent: #517e0e; --accent-text: #ffffff; --accent-soft: #eaf0e2; --accent-ink: #4d780f; }
 html[data-theme="dark"][data-app="arcade.find"], html[data-theme="dark"] [data-app="arcade.find"] { --accent: #84cc16; --accent-text: #0b0d10; --accent-soft: #233117; --accent-ink: #84cc16; }
 @media (prefers-color-scheme: dark) { html:not([data-theme="light"]):not([data-theme="dark"])[data-app="arcade.find"], html:not([data-theme="light"]):not([data-theme="dark"]) [data-app="arcade.find"] { --accent: #84cc16; --accent-text: #0b0d10; --accent-soft: #233117; --accent-ink: #84cc16; } }
+[data-app="arcade.control"] { --accent: #c2410c; --accent-text: #ffffff; --accent-soft: #f8e8e2; --accent-ink: #bd400d; }
+html[data-theme="dark"][data-app="arcade.control"], html[data-theme="dark"] [data-app="arcade.control"] { --accent: #fb923c; --accent-text: #0b0d10; --accent-soft: #36271d; --accent-ink: #fb923c; }
+@media (prefers-color-scheme: dark) { html:not([data-theme="light"]):not([data-theme="dark"])[data-app="arcade.control"], html:not([data-theme="light"]):not([data-theme="dark"]) [data-app="arcade.control"] { --accent: #fb923c; --accent-text: #0b0d10; --accent-soft: #36271d; --accent-ink: #fb923c; } }
 
 /* Arcade kit components (STANDARD.md §5-7). Lifted from Arcade Tools 0.3.8's
    style.css and moved onto the tokens above. Only var() values here: the

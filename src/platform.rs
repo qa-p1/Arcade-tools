@@ -1043,6 +1043,7 @@ pub fn windows_run_name(id: &str) -> &'static str {
         ids::CLIPBOARD => "ArcadeClipboard",
         crate::apps::SHELF => "ArcadeShelf",
         crate::apps::FIND => "ArcadeFind",
+        ids::CONTROL => "ArcadeControl",
         _ => "ArcadeTools",
     }
 }
@@ -1079,5 +1080,6 @@ pub fn autostart_enabled(paths: &Paths, id: &str) -> bool {
     any_entry()
 }
 pub fn login_supported(id: &str, os: Os) -> bool {
-    !(os == Os::Macos && matches!(id, ids::WHEEL | ids::CLIPBOARD))
+    // Arcade Control runs on demand and manages its own shortcut keeper at login.
+    id != ids::CONTROL && !(os == Os::Macos && matches!(id, ids::WHEEL | ids::CLIPBOARD))
 }

@@ -13,7 +13,13 @@ pub enum PeerCommand {
     Restart,
     Quit,
     Extra(String),
+    /// Arcade Control's `control.show` at a page (its Updates page for the system updates entry).
+    ControlPage(String),
 }
+
+/// Apps that run on demand (ARCADE_APP.md on-demand profile): no tray icon of their own and nothing to keep
+/// running, so the menu opens them and never says "Not running" or offers to start them.
+pub const ON_DEMAND: &[&str] = &[ids::CONTROL];
 
 impl PeerCommand {
     pub fn call(&self) -> (&'static str, Value) {
@@ -23,6 +29,14 @@ impl PeerCommand {
             Self::Restart => ("app.restart", json!({"mode":"normal"})),
             Self::Quit => ("app.quit", json!({})),
             Self::Extra(id) => ("app.menu.invoke", json!({"id":id})),
+            Self::ControlPage(page) => (
+                "invoke",
+                serde_json::to_value(
+                    arcade_link::InvokeRequest::new("control.show", ids::TOOLS)
+                        .options(json!({"page": page})),
+                )
+                .unwrap_or_default(),
+            ),
         }
     }
 }
@@ -97,6 +111,29 @@ fn peer(app: &str, title: impl Into<String>, command: PeerCommand) -> Item {
 }
 
 impl TrayModel {
+    /// Arcade Control's system update count (its daily check, `updates.json`): an entry that opens Control's
+    /// Updates page, after Tools' own updates, and the dot on Tools' icon (Control SPEC §4.3).
+    pub fn with_system_updates(mut self, count: usize, prefs: &Preferences) -> Self {
+        if count == 0 {
+            return self;
+        }
+        let at = self
+            .items
+            .iter()
+            .position(|item| matches!(item, Item::Separator))
+            .unwrap_or(self.items.len());
+        self.items.insert(
+            at,
+            peer(
+                ids::CONTROL,
+                format!("System updates ({count})"),
+                PeerCommand::ControlPage("updates".into()),
+            ),
+        );
+        self.badge |= prefs.show_update_badge;
+        self
+    }
+
     pub fn build(
         documents: &[ManifestDocument],
         states: &BTreeMap<String, PeerState>,
@@ -133,12 +170,13 @@ impl TrayModel {
         }) {
             let id = document.manifest.id.as_str();
             let state = states.get(id).cloned().unwrap_or_default();
+            let on_demand = ON_DEMAND.contains(&id);
             let name = Some(document.manifest.name.trim())
                 .filter(|name| !name.is_empty())
                 .unwrap_or_else(|| manifest::app_name(id));
             let mut children = vec![peer(
                 id,
-                if state.running {
+                if state.running || on_demand {
                     format!("Open {name}")
                 } else {
                     format!("Start {name}")
@@ -187,7 +225,7 @@ impl TrayModel {
                 children.push(entry);
             }
             let mut title = name.to_owned();
-            if !state.running {
+            if !state.running && !on_demand {
                 // With Arcade Link off, the app may well be running; Tools
                 // just can't reach it.
                 title.push_str(if document.manifest.settings.link_enabled {
@@ -335,6 +373,55 @@ mod tests {
         assert_eq!(&titles[..2], ["Open Arcade Tools", "Updates (3)"]);
         assert!(titles[2].starts_with("Show shortcuts"));
         assert_eq!(&titles[titles.len() - 2..], ["-", "Quit Arcade Tools"]);
+    }
+
+    #[test]
+    fn control_runs_on_demand_and_brings_system_updates() {
+        let control: ManifestDocument =
+            Manifest::new(ids::CONTROL, "1.0.0", "/fixture/control").into();
+        let prefs = Preferences::default();
+        let model = TrayModel::build(&[control.clone()], &BTreeMap::new(), &prefs, 0, false);
+        assert!(!model.badge);
+        let (title, items) = model
+            .items
+            .iter()
+            .find_map(|i| match i {
+                Item::Submenu { title, items, .. } => Some((title.clone(), items.clone())),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(title, "Arcade Control", "on demand: never \"Not running\"");
+        assert!(matches!(&items[0], Item::Action { title, .. } if title == "Open Arcade Control"));
+        let model = model.with_system_updates(4, &prefs);
+        assert!(model.badge);
+        let entry = model
+            .items
+            .iter()
+            .position(|i| matches!(i, Item::Action { title, .. } if title == "System updates (4)"))
+            .unwrap();
+        assert!(
+            entry
+                < model
+                    .items
+                    .iter()
+                    .position(|i| matches!(i, Item::Separator))
+                    .unwrap()
+        );
+        let (method, params) = PeerCommand::ControlPage("updates".into()).call();
+        assert_eq!(method, "invoke");
+        assert_eq!(params["action"], "control.show");
+        assert_eq!(params["options"]["page"], "updates");
+        let quiet = Preferences {
+            show_update_badge: false,
+            ..Default::default()
+        };
+        let model = TrayModel::build(&[control], &BTreeMap::new(), &quiet, 0, false)
+            .with_system_updates(4, &quiet);
+        assert!(!model.badge);
+        assert_eq!(
+            TrayModel::default().with_system_updates(0, &prefs),
+            TrayModel::default()
+        );
     }
 
     #[test]

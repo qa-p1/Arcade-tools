@@ -5,6 +5,18 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Arcade Control.** Tools installs, updates, repairs and removes Control like the other Arcade apps once its
+  catalog entry is live, and shows its shortcut sheet from its docs. Control runs on demand, so its tray menu always
+  offers "Open Arcade Control", never "Not running", and "Start all Arcade apps" leaves it alone.
+- **System updates.** When Control's daily check finds updates, Tools' tray menu shows "System updates (N)", which
+  opens Control's Updates page, and the update dot appears on Tools' icon (with the badge setting on).
+
+### Changed
+
+- Arcade Link 1.3.0 (Control's id and glyph, the on-demand profile), with the design kit synced from it.
+
 ## [1.1.7] - 2026-12-02
 
 ### Fixed
