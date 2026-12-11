@@ -5,6 +5,24 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-11
+
+### Fixed
+
+- **`arcade-helper.exe` no longer opens a console window on File Explorer context-menu actions.** Built with the
+  Windows GUI subsystem while attaching safely to a parent console for CLI commands, and `--help` now exits with
+  status 0.
+- **`arcade-tools` and `arcade-tools-overlay` CLI flags attach safely to a parent console on Windows** while preserving
+  redirected pipes and files.
+- **Linux-only engine warnings no longer appear on Windows.** Home Attention and the Engines tab now filter out
+  Tesseract for Arcade Lens and eSpeak NG for Arcade Box outside Linux.
+- **Everywhere tab shows each app's own icon** for pinned and unpinned file actions instead of the generic Arcade Tools
+  glyph.
+- **Shortcuts overlay and Shortcuts tab show Windows system shortcuts** under the Window manager view when no Linux
+  window manager is present.
+- **Arcade Tools' window fits within the Windows desktop work area** at 125%+ DPI scaling so it no longer extends
+  behind the taskbar.
+
 ## [1.2.0] - 2026-12-08
 
 ### Added
