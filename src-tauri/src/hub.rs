@@ -328,13 +328,15 @@ pub async fn health(app: AppHandle) -> Result<Vec<health::HealthIssue>> {
         let manager = desktop(&app).manager()?;
         let mut issues = manager.health()?;
         let installed = manager.list(false)?;
+        let os = arcade_tools_core::release::Os::current();
         for engine in manager.engines(false)?.engines {
             let affected = engine
                 .used_by
                 .iter()
                 .filter(|usage| {
-                    // An optional use (an example plugin) never needs attention (TL-12).
+                    // An optional use (an example plugin) or another OS's engine never needs attention (TL-12).
                     !usage.optional
+                        && usage.applies_to(&engine.id, os)
                         && installed
                             .iter()
                             .any(|app| app.id == usage.app && app.installed)

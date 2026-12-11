@@ -351,8 +351,32 @@ pub struct EngineUse {
     /// The app works fully without it (an example plugin): listed, never reported as needing attention.
     #[serde(default)]
     pub optional: bool,
+    /// Optional list of operating systems (`linux`, `windows`, `macos`) where this app needs the engine.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub platforms: Vec<String>,
 }
 impl EngineUse {
+    /// Whether this engine requirement applies on `os`.
+    pub fn applies_to(&self, engine_id: &str, os: crate::release::Os) -> bool {
+        if !self.platforms.is_empty() {
+            let name = match os {
+                crate::release::Os::Linux => "linux",
+                crate::release::Os::Windows => "windows",
+                crate::release::Os::Macos => "macos",
+            };
+            return self
+                .platforms
+                .iter()
+                .any(|platform| platform.eq_ignore_ascii_case(name));
+        }
+        // Built-in OS backends replace these engines outside Linux (Windows WinRT OCR / SAPI, macOS Vision / say).
+        match (engine_id, self.app.as_str()) {
+            ("tesseract", "arcade.lens") | ("espeak-ng", "arcade.box") => {
+                os == crate::release::Os::Linux
+            }
+            _ => true,
+        }
+    }
     /// The health notice for a missing engine, e.g. "Tesseract OCR is missing or too old; it's needed to recognize
     /// text in images." Pure; the catalog purpose keeps its own wording (TL-12).
     pub fn missing_notice(&self, engine: &str) -> String {
@@ -452,6 +476,7 @@ mod notice_tests {
             app: "arcade.box".into(),
             purpose: purpose.into(),
             optional: false,
+            platforms: Vec::new(),
         };
         assert_eq!(
             usage("Recognize text in images and create searchable PDFs.").missing_notice("Tesseract OCR"),
@@ -481,5 +506,42 @@ mod notice_tests {
                 ("libreoffice", "arcade.look")
             ]
         );
+    }
+
+    #[test]
+    fn linux_only_engines_do_not_apply_on_windows() {
+        let catalog = EngineCatalog::parse(crate::catalog::ENGINE_SNAPSHOT.as_bytes()).unwrap();
+        let tesseract = catalog
+            .engines
+            .iter()
+            .find(|e| e.id == "tesseract")
+            .unwrap();
+        let lens_use = tesseract
+            .used_by
+            .iter()
+            .find(|u| u.app == "arcade.lens")
+            .unwrap();
+        let box_use = tesseract
+            .used_by
+            .iter()
+            .find(|u| u.app == "arcade.box")
+            .unwrap();
+        assert!(lens_use.applies_to("tesseract", crate::release::Os::Linux));
+        assert!(!lens_use.applies_to("tesseract", crate::release::Os::Windows));
+        assert!(box_use.applies_to("tesseract", crate::release::Os::Windows));
+
+        let espeak = catalog
+            .engines
+            .iter()
+            .find(|e| e.id == "espeak-ng")
+            .unwrap();
+        assert!(espeak
+            .used_by
+            .iter()
+            .any(|u| u.applies_to("espeak-ng", crate::release::Os::Linux)));
+        assert!(!espeak
+            .used_by
+            .iter()
+            .any(|u| u.applies_to("espeak-ng", crate::release::Os::Windows)));
     }
 }

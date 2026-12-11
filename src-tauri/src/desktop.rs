@@ -197,7 +197,9 @@ fn show(app: &AppHandle, state: &Desktop) {
                         settings.set_enable_page_cache(false);
                     }
                 });
-                #[cfg(not(target_os = "linux"))]
+                #[cfg(windows)]
+                fit_to_work_area(window);
+                #[cfg(not(any(target_os = "linux", windows)))]
                 let _ = window;
             })
         });
@@ -216,6 +218,42 @@ fn show(app: &AppHandle, state: &Desktop) {
 
 /// The longest a new window waits for its page before it is shown anyway.
 const REVEAL_FALLBACK: Duration = Duration::from_millis(1500);
+
+#[cfg(windows)]
+fn fit_to_work_area(window: &tauri::WebviewWindow) {
+    let Ok(Some(monitor)) = window
+        .current_monitor()
+        .or_else(|_| window.primary_monitor())
+    else {
+        return;
+    };
+    let work = monitor.work_area();
+    let Ok(outer) = window.outer_size() else {
+        return;
+    };
+    let Ok(inner) = window.inner_size() else {
+        return;
+    };
+    let frame_w = outer.width.saturating_sub(inner.width);
+    let frame_h = outer.height.saturating_sub(inner.height);
+    let margin = 24u32;
+    let max_outer_w = work.size.width.saturating_sub(margin);
+    let max_outer_h = work.size.height.saturating_sub(margin);
+    let target_outer_w = outer.width.min(max_outer_w);
+    let target_outer_h = outer.height.min(max_outer_h);
+    if target_outer_w < outer.width || target_outer_h < outer.height {
+        let scale = monitor.scale_factor();
+        let min_inner_w = (640.0 * scale).round() as u32;
+        let min_inner_h = (540.0 * scale).round() as u32;
+        let new_inner_w = target_outer_w.saturating_sub(frame_w).max(min_inner_w);
+        let new_inner_h = target_outer_h.saturating_sub(frame_h).max(min_inner_h);
+        let _ = window.set_size(tauri::PhysicalSize::new(new_inner_w, new_inner_h));
+    }
+    let final_outer = window.outer_size().unwrap_or(outer);
+    let x = work.position.x + ((work.size.width.saturating_sub(final_outer.width)) / 2) as i32;
+    let y = work.position.y + ((work.size.height.saturating_sub(final_outer.height)) / 2) as i32;
+    let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+}
 
 fn reveal(window: &tauri::WebviewWindow) {
     let _ = window.show();
@@ -859,10 +897,19 @@ async fn list_engines(app: AppHandle, refresh: bool) -> Result<Vec<EngineView>> 
         let catalog = manager.engines(refresh)?;
         let os = Os::current();
         let os_release = arcade_tools_core::engines::read_os_release().unwrap_or_default();
+        let engines: Vec<_> = catalog
+            .engines
+            .into_iter()
+            .filter_map(|mut engine| {
+                engine
+                    .used_by
+                    .retain(|usage| usage.applies_to(&engine.id, os));
+                (!engine.used_by.is_empty()).then_some(engine)
+            })
+            .collect();
         // Each probe may wait on a slow version command: run them together.
         let statuses: Vec<_> = std::thread::scope(|scope| {
-            let probes: Vec<_> = catalog
-                .engines
+            let probes: Vec<_> = engines
                 .iter()
                 .map(|engine| scope.spawn(|| engine.detect_current()))
                 .collect();
@@ -876,8 +923,7 @@ async fn list_engines(app: AppHandle, refresh: bool) -> Result<Vec<EngineView>> 
                 .collect()
         });
         let mut statuses = statuses.into_iter();
-        catalog
-            .engines
+        engines
             .into_iter()
             .map(|engine| {
                 let install_hint = engine.install_hint(os, &os_release).map(str::to_owned);
