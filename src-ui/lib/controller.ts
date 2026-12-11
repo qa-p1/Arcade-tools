@@ -175,8 +175,20 @@ export async function checkAllUpdates(): Promise<void> {
   if (ui.updateChecking) return;
   ui.updateChecking = true;
   try {
+    ui.catalogData = await api.refreshCatalog();
     ui.updates = await api.checkUpdates();
-    setMessage(ui.updates.lastFailure?.reason ?? 'Update check complete.');
+    await refresh();
+    const updateError = ui.updates.lastFailure?.reason;
+    const catalogError = ui.catalogData.offline;
+    if (updateError && catalogError) {
+      setMessage(`${updateError} Catalog refresh also failed: ${catalogError}`, true);
+    } else if (updateError) {
+      setMessage(updateError, true);
+    } else if (catalogError) {
+      setMessage(`Couldn't refresh the catalog (${catalogError}); checked updates with the saved copy from ${ui.catalogData.catalog.updated}.`, true);
+    } else {
+      setMessage('Update check complete.');
+    }
   } finally {
     ui.updateChecking = false;
   }
@@ -187,6 +199,8 @@ export async function checkUpdatesOnWindowOpen(): Promise<void> {
   ui.updateChecking = true;
   try {
     ui.updates = await api.checkUpdatesWindowOpen();
+    ui.catalogData = await api.catalogData();
+    await refresh();
   } finally {
     ui.updateChecking = false;
   }

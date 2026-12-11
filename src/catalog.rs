@@ -361,7 +361,7 @@ impl<S: HttpSource> CatalogClient<S> {
             match result {
                 Ok(parsed) => return Ok((parsed, None)),
                 Err(error) => {
-                    eprintln!("Catalog {file}: {error}; using last good copy.");
+                    eprintln!("Catalog {file} ({url}): {error}; using last good copy.");
                     refresh_error = Some(error);
                 }
             }

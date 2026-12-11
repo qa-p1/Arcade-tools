@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-10-14",
+  "updated": "2026-12-08",
   "apps": [
     {
       "id": "arcade.box",
@@ -23,7 +23,17 @@
       "minTools": "0.2.0",
       "docs": "README.md",
       "resident": true,
-      "homepage": "https://github.com/qa-p1/Arcade-box"
+      "homepage": "https://github.com/qa-p1/Arcade-box",
+      "pairs": {
+        "arcade.clipboard": "Send a tool's result to your devices.",
+        "arcade.control": "Open processes, system information and folder sizes in Control.",
+        "arcade.find": "Search your files for a tool's text result.",
+        "arcade.lens": "Read text and scan codes in a tool's picture.",
+        "arcade.look": "Preview a tool's result in Look.",
+        "arcade.shelf": "Keep a tool's result on a shelf.",
+        "arcade.tools": "Manage Box's updates, engines and shortcuts.",
+        "arcade.wheel": "Put your favourite tools on the wheel."
+      }
     },
     {
       "id": "arcade.clipboard",
@@ -46,7 +56,49 @@
       "minTools": "0.2.0",
       "docs": "README.md",
       "resident": true,
-      "homepage": "https://github.com/qa-p1/Arcade-clipboard"
+      "homepage": "https://github.com/qa-p1/Arcade-clipboard",
+      "pairs": {
+        "arcade.box": "Run Box tools on a clip.",
+        "arcade.find": "Search your files for copied text.",
+        "arcade.lens": "Read text and scan codes in a copied picture.",
+        "arcade.look": "Preview a copied file.",
+        "arcade.shelf": "Keep a clip on a shelf.",
+        "arcade.tools": "Manage Clipboard's updates and shortcuts.",
+        "arcade.wheel": "Open your copy history from the wheel."
+      }
+    },
+    {
+      "id": "arcade.control",
+      "name": "Arcade Control",
+      "repo": "qa-p1/Arcade-control",
+      "pitch": "Manage apps, processes, startup and storage",
+      "tagline": "Apps, processes, startup, storage and system info, one shortcut away.",
+      "description": "Arcade Control lists every app from every package manager on your computer in one searchable popup, and uninstalls, installs and updates them with a review of every command first. It also shows what is running, what starts at login and what fills your disk, with cleanup you approve item by item.",
+      "category": "toolbox",
+      "icon": "icons/arcade.control.svg",
+      "screenshots": [],
+      "platforms": {
+        "linux": "ci",
+        "windows": "ci",
+        "macos": "ci"
+      },
+      "linkProtocol": [
+        1
+      ],
+      "minTools": "0.2.0",
+      "docs": "README.md",
+      "resident": false,
+      "homepage": "https://github.com/qa-p1/Arcade-control",
+      "pairs": {
+        "arcade.box": "Start Box Flows when apps are installed, removed or updated.",
+        "arcade.clipboard": "Copy process and system details to your history.",
+        "arcade.find": "Show a folder's size from your search.",
+        "arcade.lens": "Look up a selected app or process in Control.",
+        "arcade.look": "Preview the largest files Storage finds.",
+        "arcade.shelf": "Keep large files from Storage on a shelf.",
+        "arcade.tools": "Hand Arcade apps' installs and removals to Tools.",
+        "arcade.wheel": "Open your apps or what's running from the wheel."
+      }
     },
     {
       "id": "arcade.find",
@@ -69,7 +121,17 @@
       "minTools": "0.2.0",
       "docs": "README.md",
       "resident": true,
-      "homepage": "https://github.com/qa-p1/Arcade-Find"
+      "homepage": "https://github.com/qa-p1/Arcade-Find",
+      "pairs": {
+        "arcade.box": "Run tools on files from your search.",
+        "arcade.clipboard": "Send search results to your copy history.",
+        "arcade.control": "See how much space a folder from your search takes.",
+        "arcade.lens": "Search for files from a screen selection.",
+        "arcade.look": "Preview files from your search.",
+        "arcade.shelf": "Keep search results on a shelf.",
+        "arcade.tools": "Manage Find's updates and shortcuts.",
+        "arcade.wheel": "Open a file search from the wheel."
+      }
     },
     {
       "id": "arcade.lens",
@@ -92,7 +154,16 @@
       "minTools": "0.2.0",
       "docs": "README.md",
       "resident": true,
-      "homepage": "https://github.com/qa-p1/Arcade-lens"
+      "homepage": "https://github.com/qa-p1/Arcade-lens",
+      "pairs": {
+        "arcade.box": "Run Box tools and pipelines on a selection.",
+        "arcade.clipboard": "Send a selection to your copy history.",
+        "arcade.find": "Search your files for selected text.",
+        "arcade.look": "Preview a selection in Look.",
+        "arcade.shelf": "Keep a selection on a shelf.",
+        "arcade.tools": "Manage Lens's updates and shortcuts.",
+        "arcade.wheel": "Add a selected link or file to the wheel."
+      }
     },
     {
       "id": "arcade.look",
@@ -104,7 +175,7 @@
       "category": "files",
       "icon": "icons/arcade.look.svg",
       "screenshots": [
-        "https://raw.githubusercontent.com/qa-p1/Arcade-look/main/docs/hero.webp"
+        "https://raw.githubusercontent.com/qa-p1/Arcade-look/main/docs/user/images/preview.png"
       ],
       "platforms": {
         "linux": "verified",
@@ -117,7 +188,16 @@
       "minTools": "0.2.0",
       "docs": "README.md",
       "resident": true,
-      "homepage": "https://github.com/qa-p1/Arcade-look"
+      "homepage": "https://github.com/qa-p1/Arcade-look",
+      "pairs": {
+        "arcade.box": "Run Box tools on the file you're previewing.",
+        "arcade.clipboard": "Send the file you're previewing to your devices.",
+        "arcade.find": "Search your files for the preview's name.",
+        "arcade.lens": "Read text and scan codes in a picture you're previewing.",
+        "arcade.shelf": "Keep the file you're previewing on a shelf.",
+        "arcade.tools": "Manage Look's updates and shortcuts.",
+        "arcade.wheel": "Add the file you're previewing to the wheel."
+      }
     },
     {
       "id": "arcade.shelf",
@@ -129,7 +209,7 @@
       "category": "files",
       "icon": "icons/arcade.shelf.svg",
       "screenshots": [
-        "https://raw.githubusercontent.com/qa-p1/Arcade-Shelf/main/docs/images/expanded.png"
+        "https://raw.githubusercontent.com/qa-p1/Arcade-Shelf/main/docs/user/images/panel-light.png"
       ],
       "platforms": {
         "linux": "verified",
@@ -142,7 +222,16 @@
       "minTools": "0.2.0",
       "docs": "README.md",
       "resident": true,
-      "homepage": "https://github.com/qa-p1/Arcade-Shelf"
+      "homepage": "https://github.com/qa-p1/Arcade-Shelf",
+      "pairs": {
+        "arcade.box": "Run Box tools on what you kept.",
+        "arcade.clipboard": "Send what you kept to your devices.",
+        "arcade.find": "Search your files for kept text.",
+        "arcade.lens": "Read text and scan codes in a kept picture.",
+        "arcade.look": "Preview what you kept.",
+        "arcade.tools": "Manage Shelf's updates and shortcuts.",
+        "arcade.wheel": "Open your shelf from the wheel."
+      }
     },
     {
       "id": "arcade.wheel",
@@ -165,7 +254,16 @@
       "minTools": "0.2.0",
       "docs": "README.md",
       "resident": true,
-      "homepage": "https://github.com/qa-p1/Arcade-wheel"
+      "homepage": "https://github.com/qa-p1/Arcade-wheel",
+      "pairs": {
+        "arcade.box": "Put any Box tool on a slot.",
+        "arcade.clipboard": "Open your copy history from a slot.",
+        "arcade.find": "Start a file search from a slot.",
+        "arcade.lens": "Start a Lens capture from a slot.",
+        "arcade.look": "Preview a file from a slot.",
+        "arcade.shelf": "Open your shelf from a slot.",
+        "arcade.tools": "Manage Wheel's updates and shortcuts."
+      }
     }
   ],
   "tools": {
@@ -203,5 +301,71 @@
       "description": "Install every app in the Arcade catalog.",
       "apps": "*"
     }
-  ]
+  ],
+  "browser": {
+    "sites": [
+      {
+        "id": "youtube",
+        "name": "YouTube",
+        "matches": [
+          "https://www.youtube.com/*",
+          "https://m.youtube.com/*",
+          "https://music.youtube.com/*"
+        ],
+        "buttons": [
+          {
+            "id": "download",
+            "label": "Download",
+            "action": "arcade.box/box:arcade.web.downloader",
+            "input": "page",
+            "anchors": [
+              "ytd-watch-metadata #top-level-buttons-computed",
+              "ytd-watch-metadata #actions-inner #menu",
+              "ytd-watch-metadata #actions",
+              "ytm-slim-video-action-bar-renderer .slim-video-action-bar-actions",
+              "ytmusic-player-bar .middle-controls-buttons"
+            ],
+            "position": "append",
+            "path": "^/(watch|shorts/)"
+          }
+        ]
+      },
+      {
+        "id": "vimeo",
+        "name": "Vimeo",
+        "matches": [
+          "https://vimeo.com/*"
+        ],
+        "buttons": [
+          {
+            "id": "download",
+            "label": "Download",
+            "action": "arcade.box/box:arcade.web.downloader",
+            "input": "page",
+            "anchors": [
+              "[data-testid=\"vod-actions\"]",
+              ".vp-video-actions",
+              "main h1"
+            ],
+            "position": "append",
+            "path": "^/[0-9]+"
+          }
+        ]
+      }
+    ],
+    "hover": {
+      "minWidth": 120,
+      "minHeight": 80,
+      "video": {
+        "label": "Download",
+        "action": "arcade.box/box:arcade.web.downloader"
+      },
+      "exclude": [
+        "https://docs.google.com/*",
+        "https://mail.google.com/*",
+        "https://www.figma.com/*",
+        "https://www.canva.com/*"
+      ]
+    }
+  }
 }

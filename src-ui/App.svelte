@@ -165,7 +165,10 @@
           appEvents.installRequest((id) => receiveInstallRequest(id)),
           appEvents.registryChanged(() => { void attempt(refresh); }),
           appEvents.managerMessage((message) => setMessage(message, true)),
-          appEvents.updatesChanged((updates) => { ui.updates = updates; }),
+          appEvents.updatesChanged((updates) => {
+            ui.updates = updates;
+            void api.catalogData().then((data) => { ui.catalogData = data; }).catch(() => undefined);
+          }),
           appEvents.shortcutsChanged(() => { void api.shortcutsIndex().then((index) => { ui.shortcutsIndex = index; setShortcutsEnabled(true); }); }),
           appEvents.trayNavigation(openIntent),
         ]);

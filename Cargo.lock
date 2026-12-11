@@ -234,8 +234,8 @@ dependencies = [
 
 [[package]]
 name = "arcade-helper"
-version = "1.3.3"
-source = "git+https://github.com/qa-p1/Arcade-Link?tag=v1.3.3#113ce755527398df3b447254dc7383521a920ef6"
+version = "1.3.4"
+source = "git+https://github.com/qa-p1/Arcade-Link?tag=v1.3.4#68e965db6febdd34a7c5e5b1fe4d3816c911ba5b"
 dependencies = [
  "arcade-link",
  "base64 0.23.1",
@@ -250,8 +250,8 @@ dependencies = [
 
 [[package]]
 name = "arcade-link"
-version = "1.3.3"
-source = "git+https://github.com/qa-p1/Arcade-Link?tag=v1.3.3#113ce755527398df3b447254dc7383521a920ef6"
+version = "1.3.4"
+source = "git+https://github.com/qa-p1/Arcade-Link?tag=v1.3.4#68e965db6febdd34a7c5e5b1fe4d3816c911ba5b"
 dependencies = [
  "base64 0.23.1",
  "blake2",
@@ -285,7 +285,7 @@ dependencies = [
 
 [[package]]
 name = "arcade-tools"
-version = "1.2.2"
+version = "1.3.0"
 dependencies = [
  "arcade-link",
  "arcade-shortcuts",
@@ -312,7 +312,7 @@ dependencies = [
 
 [[package]]
 name = "arcade-tools-core"
-version = "1.2.2"
+version = "1.3.0"
 dependencies = [
  "ammonia",
  "arcade-link",
@@ -336,7 +336,7 @@ dependencies = [
 
 [[package]]
 name = "arcade-tools-helper"
-version = "1.2.2"
+version = "1.3.0"
 dependencies = [
  "arcade-helper",
  "arcade-link",

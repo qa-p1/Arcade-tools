@@ -196,7 +196,7 @@
     </header>
 
     {#if catalogData?.offline}
-      <div class="notice warn" role="status"><Icon name="alert" /><span class="row-main">Couldn't reach the catalog, so the copy saved on {catalogData.catalog.updated} is shown.</span><button type="button" class="btn sm" disabled={catalogLoading || busy} onclick={() => run(onCatalogRefresh, 'Catalog')}>Retry</button></div>
+      <div class="notice warn" role="status"><Icon name="alert" /><span class="row-main">Couldn't reach the catalog, so the copy saved on {catalogData.catalog.updated} is shown. {catalogData.offline}</span><button type="button" class="btn sm" disabled={catalogLoading || busy} onclick={() => run(onCatalogRefresh, 'Catalog')}>Retry</button></div>
     {/if}
     {#if categories.length > 1}
       <div class="segmented category-filter" role="group" aria-label="Category">

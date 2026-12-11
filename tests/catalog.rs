@@ -66,7 +66,8 @@ fn snapshot_owner_filter_semver_and_unknown_fields() {
         Catalog::parse(&serde_json::to_vec(value).unwrap(), version)
     };
     let catalog = parse(&value, "0.1.0").unwrap();
-    assert_eq!(catalog.apps.len(), 7);
+    assert_eq!(catalog.apps.len(), 8);
+    assert!(catalog.app("arcade.control").is_some());
     assert_eq!(catalog.warnings.len(), 1);
     assert!(catalog
         .apps
@@ -100,7 +101,7 @@ fn conditional_catalog_preserves_last_good_copy_and_offline_snapshot() {
         &format!("{}catalog.json", server.url),
     )
     .unwrap();
-    assert_eq!(client.cached_catalog().apps.len(), 7);
+    assert_eq!(client.cached_catalog().apps.len(), 8);
     let mut value: serde_json::Value = serde_json::from_str(SNAPSHOT).unwrap();
     value["apps"].as_array_mut().unwrap().truncate(1);
     value["apps"][0]["name"] = json!("Catalog display name");
@@ -174,14 +175,14 @@ fn conditional_catalog_preserves_last_good_copy_and_offline_snapshot() {
         .iter()
         .all(|app| app.install_reason.is_none()));
     std::fs::write(paths.catalog().join("catalog.json"), "bad cache").unwrap();
-    assert_eq!(client.cached_catalog().apps.len(), 7);
+    assert_eq!(client.cached_catalog().apps.len(), 8);
     assert_eq!(
         CatalogClient::new(paths, Source::github().unwrap())
             .unwrap()
             .cached_catalog()
             .apps
             .len(),
-        7
+        8
     );
     assert!(CATALOG_URL.starts_with("https://raw.githubusercontent.com/qa-p1/"));
 }

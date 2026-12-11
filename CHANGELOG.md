@@ -5,6 +5,17 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-11
+
+### Fixed
+
+- **Catalog now refreshes during update checks and includes Arcade Control (`N13`).** Checking for updates (manual, window-open, or scheduled) now refreshes and caches `catalog.json` when online, updates the UI immediately so newly cataloged apps like Arcade Control appear as installed and update-managed, logs refresh failures with their URL to `arcade-tools.log`, and surfaces refresh failures in the UI. Updated the built-in catalog snapshot from upstream.
+- **Arcade helper progress window, notifications, and input de-duplication** via Arcade Link `v1.3.4` (`N14`..`N16`).
+
+### Changed
+
+- Updated `arcade-link` and `arcade-helper` to Arcade Link `v1.3.4`.
+
 ## [1.2.2] - 2026-12-11
 
 ### Fixed

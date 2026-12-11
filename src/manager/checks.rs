@@ -298,17 +298,31 @@ impl Manager {
         trigger: Trigger,
         online: bool,
     ) -> Result<(UpdateState, Vec<updates::UpdateNotification>)> {
-        let catalog = self.catalog()?;
         let (installed, peers) = self.update_inputs()?;
         let settings = self.preferences()?.updates;
+        let due = {
+            let mut guard = self.scheduler.lock().unwrap_or_else(|e| e.into_inner());
+            if guard.is_none() {
+                *guard = Some(updates::Scheduler::new(
+                    self.paths.clone(),
+                    SystemClock,
+                    self.source.clone(),
+                )?);
+            }
+            guard.as_ref().unwrap().due(trigger, &settings)
+        };
+        let catalog = if online && due {
+            match self.refresh_catalog_reporting() {
+                Ok((catalog, _)) => catalog,
+                Err(error) => {
+                    eprintln!("Catalog refresh before update check failed: {error}");
+                    self.catalog()?
+                }
+            }
+        } else {
+            self.catalog()?
+        };
         let mut guard = self.scheduler.lock().unwrap_or_else(|e| e.into_inner());
-        if guard.is_none() {
-            *guard = Some(updates::Scheduler::new(
-                self.paths.clone(),
-                SystemClock,
-                self.source.clone(),
-            )?);
-        }
         let scheduler = guard.as_mut().unwrap();
         let outcome = scheduler.run(
             trigger,
