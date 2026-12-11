@@ -299,6 +299,7 @@ pub struct ActionRow {
     pub reference: String,
     pub title: String,
     pub app: String,
+    pub app_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -373,6 +374,7 @@ pub fn page(paths: &Paths) -> Page {
         reference: o.reference(),
         title: o.title.clone(),
         app: catalog.name(&o.app),
+        app_id: o.app.clone(),
     };
     let mut candidates: Vec<ActionRow> = Vec::new();
     let mut jobs: Vec<JobRow> = Vec::new();

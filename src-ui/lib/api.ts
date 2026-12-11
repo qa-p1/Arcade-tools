@@ -233,7 +233,7 @@ export interface ManagerFailure {
 }
 
 /** The Arcade helper and Arcade's actions in the file managers and browsers (Everywhere page). */
-export interface EverywhereAction { reference: string; title: string; app: string }
+export interface EverywhereAction { reference: string; title: string; app: string; appId?: string }
 export interface EverywherePin extends EverywhereAction { pinned: boolean }
 export interface EverywhereJob { job: string; choices: EverywhereAction[]; chosen: string | null }
 export interface EverywhereBrowser {

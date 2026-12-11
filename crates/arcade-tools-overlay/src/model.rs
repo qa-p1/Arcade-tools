@@ -267,6 +267,7 @@ impl Model {
         }
         if self.scope == Scope::All || self.scope == Scope::WindowManager {
             let mut groups = Vec::new();
+            let mut section_title = "Window manager".to_string();
             {
                 let wm = &index.wm;
                 for group in &wm.groups {
@@ -325,10 +326,57 @@ impl Model {
                         });
                     }
                 }
+                if wm.groups.is_empty() {
+                    let system_id = match index.os {
+                        arcade_shortcuts::Os::Windows => Some(("windows-system", "Windows")),
+                        arcade_shortcuts::Os::Macos => Some(("macos-system", "macOS")),
+                        arcade_shortcuts::Os::Linux => None,
+                    };
+                    if let Some((sheet_id, title)) = system_id {
+                        if let Some(sheet) = index.apps.iter().find(|app| app.id == sheet_id) {
+                            section_title = title.into();
+                            for group in &sheet.groups {
+                                let rows: Vec<_> = group
+                                    .shortcuts
+                                    .iter()
+                                    .filter_map(|shortcut| {
+                                        let haystack = format!(
+                                            "{} {} {} {}",
+                                            group.title,
+                                            shortcut.title,
+                                            shortcut.description.as_deref().unwrap_or_default(),
+                                            shortcut.display.join(" ")
+                                        );
+                                        if !matches_query(&haystack, &self.query) {
+                                            return None;
+                                        }
+                                        Some(Row {
+                                            title: shortcut.title.clone(),
+                                            detail: shortcut.description.clone(),
+                                            chips: shortcut.display.clone(),
+                                            conflict: index.has_conflict(
+                                                "os",
+                                                &sheet.name,
+                                                &shortcut.title,
+                                                &shortcut.keys,
+                                            ),
+                                        })
+                                    })
+                                    .collect();
+                                if !rows.is_empty() {
+                                    groups.push(ViewGroup {
+                                        title: group.title.clone(),
+                                        rows,
+                                    });
+                                }
+                            }
+                        }
+                    }
+                }
             }
             sections.push(Section {
                 scope: Scope::WindowManager,
-                title: "Window manager".into(),
+                title: section_title,
                 groups,
             });
         }
@@ -462,5 +510,45 @@ mod tests {
         let missing = Model::new(None, None);
         assert_eq!(missing.message(), Some(MISSING_MESSAGE));
         assert!(missing.sections().is_empty());
+    }
+
+    #[test]
+    fn windows_system_sheet_populates_window_manager_section() {
+        let json = serde_json::json!({
+            "schema": 1,
+            "builtAt": "2026-12-11T00:00:00Z",
+            "os": "windows",
+            "apps": [{
+                "id": "windows-system",
+                "name": "Windows system shortcuts",
+                "source": "catalog",
+                "match": {"exe": ["*"]},
+                "groups": [{
+                    "title": "Windows and desktops",
+                    "context": "desktop",
+                    "shortcuts": [{
+                        "id": "show-desktop",
+                        "title": "Show or hide the desktop",
+                        "keys": ["Super+D"],
+                        "display": ["Win+D"]
+                    }]
+                }]
+            }],
+            "arcade": [],
+            "wm": {"name": "none", "configKind": "none", "groups": [], "warnings": []},
+            "conflicts": []
+        });
+        let index = Index::parse(json.to_string().as_bytes()).unwrap();
+        let mut model = Model::new(Some(index), None);
+        model.picking = false;
+        model.scope = Scope::WindowManager;
+        let sections = model.sections();
+        assert_eq!(sections.len(), 1);
+        assert_eq!(sections[0].title, "Windows");
+        assert_eq!(sections[0].groups.len(), 1);
+        assert_eq!(
+            sections[0].groups[0].rows[0].title,
+            "Show or hide the desktop"
+        );
     }
 }

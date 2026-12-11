@@ -130,7 +130,17 @@
 
   const visibleArcade = $derived((index?.arcade ?? []).filter((shortcut) => arcadeMatches(shortcut)));
   const visibleWmGroups = $derived(wmGroups());
-  const wmCount = $derived(visibleWmGroups.reduce((total, group) => total + group.shortcuts.length, 0));
+  const osSystemSheet = $derived(
+    visibleWmGroups.length === 0 && index
+      ? index.apps.find((app) => app.id === (index.os === 'windows' ? 'windows-system' : index.os === 'macos' ? 'macos-system' : '')) ?? null
+      : null,
+  );
+  const visibleOsSystemGroups = $derived(osSystemSheet ? appGroups(osSystemSheet) : []);
+  const wmCount = $derived(
+    visibleWmGroups.length > 0
+      ? visibleWmGroups.reduce((total, group) => total + group.shortcuts.length, 0)
+      : visibleOsSystemGroups.reduce((total, group) => total + group.shortcuts.length, 0),
+  );
   const visibleAppGroups = $derived(selectedApp ? appGroups(selectedApp) : []);
   const visibleConflicts = $derived((index?.conflicts ?? []).filter((conflict) =>
     matches(search, conflict.chord, conflict.a.kind, conflict.a.owner, conflict.a.label,
@@ -328,7 +338,13 @@
             <ul class="list plain">{#each visibleArcade as shortcut (`${shortcut.app}-${shortcut.id}`)}{@render arcadeRow(shortcut, index.os)}{/each}</ul>
           {:else}<p class="no-results" role="status">No Arcade global shortcuts were found.</p>{/if}
         {:else if view === 'wm'}
-          <p class="view-note muted" id="wm-shortcuts-heading">{wmCount} bindings from your {wmName || 'window manager'} configuration. Rename any of them to make the list easier to read.</p>
+          {#if visibleWmGroups.length}
+            <p class="view-note muted" id="wm-shortcuts-heading">{wmCount} bindings from your {wmName || 'window manager'} configuration. Rename any of them to make the list easier to read.</p>
+          {:else if osSystemSheet}
+            <p class="view-note muted" id="wm-shortcuts-heading">{wmCount} {osSystemSheet.name.toLowerCase()}.</p>
+          {:else}
+            <p class="view-note muted" id="wm-shortcuts-heading">{wmCount} bindings from your {wmName || 'window manager'} configuration. Rename any of them to make the list easier to read.</p>
+          {/if}
           {#if index.wm.warnings.length}<div class="notice warn wm-warnings"><Icon name="alert" /><ul class="row-main" aria-label="Window manager warnings">{#each index.wm.warnings as warning}<li>{warning}</li>{/each}</ul></div>{/if}
           {#if visibleWmGroups.length}
             {#each visibleWmGroups as group (group.title)}
@@ -356,6 +372,13 @@
                     </li>
                   {/each}
                 </ul>
+              </section>
+            {/each}
+          {:else if visibleOsSystemGroups.length}
+            {#each visibleOsSystemGroups as group (group.title)}
+              <section class="group" aria-labelledby={`wm-group-${group.title}`}>
+                <h3 class="group-title" id={`wm-group-${group.title}`}>{group.title} <span>{group.shortcuts.length}</span></h3>
+                <ul class="list plain">{#each group.shortcuts as shortcut (shortcut.id)}<AppShortcutRow {shortcut} os={index.os} />{/each}</ul>
               </section>
             {/each}
           {:else}<p class="no-results" role="status">No window-manager shortcuts were found.</p>{/if}
