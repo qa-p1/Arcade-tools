@@ -5,6 +5,17 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-11
+
+### Fixed
+
+- **Arcade helper picker and progress windows show the Arcade Tools icon** instead of the default egui icon (`TOOLS-002`).
+- **Windows: single helper resident, clean paths, installed-browser-only native messaging, and stale endpoint cleanup** via Arcade Link `v1.3.3` (`LINK-001`..`LINK-004`).
+
+### Changed
+
+- Updated `arcade-link` and `arcade-helper` to Arcade Link `v1.3.3`.
+
 ## [1.2.1] - 2026-12-11
 
 ### Fixed
