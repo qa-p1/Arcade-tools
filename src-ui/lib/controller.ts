@@ -208,7 +208,8 @@ export async function checkUpdatesOnWindowOpen(): Promise<void> {
 
 /** Start every stopped app in the background, like the tray's Start all. */
 export async function launchAll(): Promise<void> {
-  const stopped = ui.apps.filter((app) => app.installed && !app.running && !app.starting);
+  // On-demand apps (Control) have nothing to keep running, as the tray's Start all knows.
+  const stopped = ui.apps.filter((app) => app.installed && !app.running && !app.starting && !app.onDemand);
   const failed: string[] = [];
   for (const app of stopped) {
     try { await api.launchApp(app.id, 'background'); }

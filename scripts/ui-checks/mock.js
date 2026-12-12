@@ -11,7 +11,7 @@
     const entry = CATALOG.apps.find((a) => a.id === id);
     return {
       id, name: entry.name, pitch: entry.pitch, tagline: entry.tagline ?? entry.pitch, releasesUrl: `https://github.com/${entry.repo}/releases`,
-      version: '1.0.0', managed: true, installed: true, running: false, starting: false, channel: 'stable', healthy: true,
+      version: '1.0.0', managed: true, installed: true, running: false, starting: false, onDemand: entry.resident === false, channel: 'stable', healthy: true,
       startAtLogin: false, loginSupported: true, executable: `/home/u/Applications/Arcade/${id}.AppImage`,
       dataFolders: [`/home/u/.config/${id}`], reason: null, description: entry.description, category: entry.category,
       icon: entry.icon, platforms: entry.platforms, minTools: entry.minTools, installReason: null,

@@ -20,6 +20,8 @@ export interface AppView {
   running: boolean;
   /** Its program runs but hasn't answered over the Link yet. */
   starting: boolean;
+  /** Runs on demand (Arcade Control): never kept running, never started by "Start all". */
+  onDemand?: boolean;
   channel: Channel;
   healthy: boolean;
   startAtLogin: boolean;
@@ -349,6 +351,8 @@ export const appEvents = {
     listen<string>('manager-message', ({ payload }) => handler(payload)),
   shortcutsChanged: (handler: () => void): Promise<UnlistenFn> => listen('shortcut-index-built', handler),
   trayNavigation: (handler: (page: string) => void): Promise<UnlistenFn> => listen<string>('tray-navigation', ({ payload }) => handler(payload)),
+  /** The catalog changed on disk (Tools refreshes it once per start): new apps, docs or icons. */
+  catalogChanged: (handler: () => void): Promise<UnlistenFn> => listen('catalog-changed', handler),
   updatesChanged: (handler: (state: UpdateState) => void): Promise<UnlistenFn> =>
     listen<UpdateState>('updates-changed', ({ payload }) => handler(payload)),
 };

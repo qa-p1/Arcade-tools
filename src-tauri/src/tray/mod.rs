@@ -169,6 +169,10 @@ impl Service {
         self.prefs.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
+    /// Rebuild the menu, as after the catalog changed (a new app's entry).
+    pub fn refresh_menu(&self) {
+        let _ = self.tx.send(Event::Refresh);
+    }
     pub fn request_index_refresh(&self) {
         (self.on_registry)();
     }
@@ -236,7 +240,7 @@ impl Service {
         for app in registry
             .apps()
             .iter()
-            .filter(|a| ids::APPS.contains(&a.id.as_str()))
+            .filter(|a| arcade_tools_core::apps::is_app(&a.id))
         {
             let mut state = PeerState::default();
             #[cfg(not(windows))]
@@ -372,7 +376,8 @@ impl Service {
             Action::StartAll => {
                 let registry = self.registry.snapshot();
                 for app in registry.apps().iter().filter(|a| {
-                    ids::APPS.contains(&a.id.as_str()) && !model::ON_DEMAND.contains(&a.id.as_str())
+                    arcade_tools_core::apps::is_app(&a.id)
+                        && !arcade_tools_core::apps::on_demand(&a.id)
                 }) {
                     // Start all keeps already-running apps in their current mode.
                     if Client::connect_with(
@@ -443,12 +448,12 @@ pub async fn tray_get_settings(app: AppHandle) -> Result<View> {
     tauri::async_runtime::spawn_blocking(move || {
         let preferences = service.preferences();
         let registry = service.registry.snapshot();
-        let apps = ids::APPS
+        let apps = arcade_tools_core::apps::all()
             .iter()
             .filter(|id| registry.get(id).is_some())
             .map(|id| AppPreference {
-                id: (*id).into(),
-                name: arcade_link::manifest::app_name(id).into(),
+                id: id.clone(),
+                name: arcade_tools_core::apps::app_name(id).into(),
                 excluded: preferences.excluded.iter().any(|e| e == id),
             })
             .collect();

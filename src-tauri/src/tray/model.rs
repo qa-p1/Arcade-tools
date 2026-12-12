@@ -1,7 +1,7 @@
 //! A cached model shared by SNI and the native Tauri renderer.
 
 use super::settings::Preferences;
-use arcade_link::manifest::{self, ids, ManifestDocument, MenuKind};
+use arcade_link::manifest::{ids, ManifestDocument, MenuKind};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -18,8 +18,11 @@ pub enum PeerCommand {
 }
 
 /// Apps that run on demand (ARCADE_APP.md on-demand profile): no tray icon of their own and nothing to keep
-/// running, so the menu opens them and never says "Not running" or offers to start them.
-pub const ON_DEMAND: &[&str] = &[ids::CONTROL];
+/// running, so the menu opens them and never says "Not running" or offers to start them. Control, and any
+/// catalog app whose entry says `resident: false` (`arcade_tools_core::apps::on_demand`).
+fn on_demand(id: &str) -> bool {
+    arcade_tools_core::apps::on_demand(id)
+}
 
 impl PeerCommand {
     pub fn call(&self) -> (&'static str, Value) {
@@ -170,10 +173,10 @@ impl TrayModel {
         }) {
             let id = document.manifest.id.as_str();
             let state = states.get(id).cloned().unwrap_or_default();
-            let on_demand = ON_DEMAND.contains(&id);
+            let on_demand = on_demand(id);
             let name = Some(document.manifest.name.trim())
                 .filter(|name| !name.is_empty())
-                .unwrap_or_else(|| manifest::app_name(id));
+                .unwrap_or_else(|| arcade_tools_core::apps::app_name(id));
             let mut children = vec![peer(
                 id,
                 if state.running || on_demand {
@@ -210,6 +213,17 @@ impl TrayModel {
                     children.push(peer(id, format!("Restart {name}"), PeerCommand::Restart));
                 }
                 children.push(peer(id, format!("Quit {name}"), PeerCommand::Quit));
+            } else if on_demand {
+                // An on-demand app is normally not running, yet its menu matches the suite's: Open, Settings and
+                // its card's extras, each of which starts it (Restart and Quit only while it runs).
+                children.push(peer(id, "Settings", PeerCommand::Settings));
+                for extra in &document.additions.menu {
+                    if extra.kind == MenuKind::Separator {
+                        children.push(Item::Separator);
+                    } else if extra.kind != MenuKind::Toggle {
+                        children.push(peer(id, &extra.title, PeerCommand::Extra(extra.id.clone())));
+                    }
+                }
             } else if let Some(login) = state.login {
                 let mut entry = item(
                     &format!("{id}/login"),
@@ -392,6 +406,10 @@ mod tests {
             .unwrap();
         assert_eq!(title, "Arcade Control", "on demand: never \"Not running\"");
         assert!(matches!(&items[0], Item::Action { title, .. } if title == "Open Arcade Control"));
+        assert!(
+            matches!(&items[1], Item::Action { title, .. } if title == "Settings"),
+            "on demand: Settings without starting it first, like every other app"
+        );
         let model = model.with_system_updates(4, &prefs);
         assert!(model.badge);
         let entry = model

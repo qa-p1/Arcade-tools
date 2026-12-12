@@ -17,3 +17,32 @@
 .channel-badge { margin-left: var(--sp-6, 6px); vertical-align: middle; }
 
 .brand-icon { display: flex; flex: none; }
+
+/* Motion spec v2, shared by every Arcade app so the suite moves as one product.
+   Enter 160 ms ease-out from scale 0.97 and opacity 0; exit is instant; menus
+   pop from 0.96 at their trigger; a pointer press settles at 0.97 in 120 ms;
+   hover fades in 80 ms. Keyboard-driven changes (selection, filtering) are not
+   animated, and nothing here delays the first frame: content is present and
+   accepts input at once, the motion only draws on top. The kit's reduced-motion
+   rule sets every duration to ~0. */
+:root {
+  --motion-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --motion-enter: 160ms;
+  --motion-pop: 140ms;
+  --motion-press: 120ms;
+  --motion-hover: 80ms;
+}
+@keyframes arcade-enter { from { opacity: 0; transform: scale(0.97); } }
+@keyframes arcade-pop { from { opacity: 0; transform: scale(0.96); } }
+dialog[open], .toast, .overlay { animation: arcade-enter var(--motion-enter) var(--motion-ease-out); }
+dialog::backdrop { animation: arcade-fade var(--motion-enter) var(--motion-ease-out); }
+@keyframes arcade-fade { from { opacity: 0; } }
+.menu, [role="menu"] { transform-origin: top left; animation: arcade-pop var(--motion-pop) var(--motion-ease-out); }
+.btn { transition: background var(--motion-hover) ease-out, color var(--motion-hover) ease-out, border-color var(--motion-hover) ease-out, transform var(--motion-press) var(--motion-ease-out); }
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.card.clickable, .home-tile { transition: border-color var(--motion-hover) ease-out, box-shadow var(--motion-hover) ease-out; }
+.home-tile:hover { box-shadow: var(--shadow); }
+@media (prefers-reduced-motion: reduce) {
+  dialog[open], dialog::backdrop, .toast, .overlay, .menu, [role="menu"] { animation: none; }
+  .btn:active:not(:disabled) { transform: none; }
+}

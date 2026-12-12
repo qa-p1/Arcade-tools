@@ -1,10 +1,11 @@
 <script lang="ts">
   import AppMark from '../components/AppMark.svelte';
-  import { formatSize } from '../design/format';
+  import KeyChips from '../components/KeyChips.svelte';
   import { relativeInSentence } from '../lib/format';
   import { ui } from '../lib/state.svelte';
   import { refresh } from '../lib/controller';
-  import { api, listsUpdates, type AppView, type CrashSummary, type Dashboard, type HealthIssue, type Operation, type UpdateState } from '../lib/api';
+  import { api, listsUpdates, type AppView, type CrashSummary, type HealthIssue, type Operation, type UpdateState } from '../lib/api';
+  import type { ShortcutsIndex } from '../lib/shortcuts';
   import CrashReport from '../components/CrashReport.svelte';
   import type { ShellTab } from '../lib/tabs.svelte';
   import Icon from '../components/Icon.svelte';
@@ -13,28 +14,32 @@
     active: boolean;
     apps: AppView[];
     updates: UpdateState | null;
+    shortcuts: ShortcutsIndex | null;
     busy: boolean;
     onOpen: (app: AppView) => Promise<void>;
-    onStartAll: () => Promise<void>;
     onCheckNow: () => Promise<void>;
     onSelectTab: (tab: ShellTab) => void;
     onFix: (app: AppView, operation: Operation) => Promise<void>;
     run: (action: () => Promise<void>, label?: string) => void;
   };
-  let { active, apps, updates, busy, onOpen, onStartAll, onCheckNow, onSelectTab, onFix, run }: Props = $props();
-  let dashboard = $state<Dashboard | null>(null);
+  let { active, apps, updates, shortcuts, busy, onOpen, onCheckNow, onSelectTab, onFix, run }: Props = $props();
   let issues = $state<HealthIssue[]>([]);
+  // Home shows what each app does and how to reach it. Whether a process runs is plumbing: it lives in the app's
+  // details and the tray, and Home speaks up only when something is broken (plan move 3).
   const installed = $derived(apps.filter((app) => app.installed));
-  const running = $derived(installed.filter((app) => app.running));
   const updatesAvailable = $derived(apps.filter((app) => listsUpdates(app) && updates?.apps[app.id]?.updateAvailable && !updates.apps[app.id]?.heldBack));
   const lastChecked = $derived(updates?.lastCheck ? relativeInSentence(updates.lastCheck * 1000) : null);
-  const stopped = $derived(installed.filter((app) => !app.running && !app.starting));
   let showIssues = $state(false);
   const appName = (id: string) => apps.find((app) => app.id === id)?.name ?? (id === 'arcade.tools' ? 'Arcade Tools' : id);
+  /** The app's own global shortcut (the first one it registers), shown on its tile. */
+  const shortcutFor = (id: string) => shortcuts?.arcade.find((shortcut) => shortcut.app === id) ?? null;
+  /** Installed by Tools, but its program is gone: the one thing a tile itself offers to fix. */
+  const broken = (app: AppView) => app.managed && !app.healthy;
   const fixLabels: Record<HealthIssue['fixAction'], string> = {
     repair: 'Repair', adopt: 'Let Tools manage it', remove_stale_registry: 'Remove entry', remove_stale_receipt: 'Remove record',
     open_settings: 'Open settings', check_updates: 'Check for updates', open_engines: 'Open Engines', open_shortcuts: 'Open Shortcuts',
   };
+  const onlyIssue = $derived(issues.length === 1 && issues[0].canFix ? issues[0] : null);
 
   async function loadHealth(): Promise<void> {
     issues = await api.health();
@@ -76,20 +81,6 @@
   $effect(() => {
     if (active) void loadCrashes().catch(() => undefined);
   });
-
-  // Usage is sampled only while Home is on screen (ARCADE_APP.md RT-6).
-  $effect(() => {
-    if (!active) return;
-    let stopped = false;
-    const sample = async () => {
-      if (document.visibilityState !== 'visible') return;
-      try { const next = await api.dashboard(); if (!stopped) dashboard = next; } catch { /* keep the last sample */ }
-    };
-    void sample();
-    const timer = setInterval(sample, 10_000);
-    document.addEventListener('visibilitychange', sample);
-    return () => { stopped = true; clearInterval(timer); document.removeEventListener('visibilitychange', sample); };
-  });
 </script>
 
 <div id="panel-home" class="tab-panel" role="tabpanel" aria-labelledby="tab-home" tabindex="0" hidden={!active}>
@@ -97,12 +88,11 @@
     <div>
       <h1>Home</h1>
       <p class="sub">
-        {ui.loaded ? `${installed.length} installed · ${running.length} running${dashboard?.totalMemoryBytes ? ` · ${formatSize(dashboard.totalMemoryBytes)} in use` : ''}` : ui.loadError ? "Couldn't list your apps" : 'Loading your apps…'}
+        {ui.loaded ? (installed.length === 1 ? '1 app, ready when you are' : `${installed.length} apps, ready when you are`) : ui.loadError ? "Couldn't list your apps" : 'Loading your apps…'}
       </p>
     </div>
     <div class="page-actions">
       <button type="button" class="btn" disabled={busy} onclick={() => run(onCheckNow)}><Icon name="refresh" size={14} />Check for updates</button>
-      <button type="button" class="btn primary" disabled={busy || stopped.length === 0} onclick={() => run(onStartAll, 'Arcade apps')}><Icon name="play" size={13} />Open all stopped apps</button>
     </div>
   </header>
 
@@ -128,11 +118,15 @@
     <section class="home-issues" aria-labelledby="home-health-heading">
       <div class="notice warn">
         <Icon name="alert" />
-        <span class="row-main" id="home-health-heading">{issues.length === 1 ? '1 thing needs attention' : `${issues.length} things need attention`}</span>
-        {#if showIssues}<button type="button" class="btn sm ghost" disabled={busy} onclick={() => run(loadHealth)}>Check again</button>{/if}
-        <button type="button" class="btn sm ghost" aria-expanded={showIssues} onclick={() => showIssues = !showIssues}>{showIssues ? 'Hide' : 'Show'}</button>
+        <span class="row-main" id="home-health-heading">{onlyIssue ? `${appName(onlyIssue.app)}: ${onlyIssue.reason}` : issues.length === 1 ? '1 thing needs attention' : `${issues.length} things need attention`}</span>
+        {#if onlyIssue}
+          <button type="button" class="btn sm primary" disabled={busy} onclick={() => run(() => fix(onlyIssue), appName(onlyIssue.app))}>{fixLabels[onlyIssue.fixAction]}</button>
+        {:else}
+          {#if showIssues}<button type="button" class="btn sm ghost" disabled={busy} onclick={() => run(loadHealth)}>Check again</button>{/if}
+          <button type="button" class="btn sm ghost" aria-expanded={showIssues} onclick={() => showIssues = !showIssues}>{showIssues ? 'Hide' : 'Show'}</button>
+        {/if}
       </div>
-      {#if showIssues}
+      {#if showIssues && !onlyIssue}
         <div class="list issue-list">
           {#each issues as issue (`${issue.app}:${issue.kind}:${issue.path ?? ''}:${issue.reason}`)}
             <div class="row">
@@ -150,22 +144,29 @@
     {#if installed.length}
       <div class="home-grid">
         {#each installed as app (app.id)}
-          {@const usage = dashboard?.apps.find((entry) => entry.id === app.id)}
-          <div class="card home-tile">
+          {@const shortcut = shortcutFor(app.id)}
+          <article class="card home-tile" class:broken={broken(app)} aria-labelledby="home-tile-{app.id}">
             <div class="home-tile-top">
               <AppMark id={app.id} />
               <div class="row-main">
-                <div class="row-title">{app.name}</div>
-                <div class="row-sub"><span class="dot" class:ok={app.running}></span> {app.running ? 'Running' : app.starting ? 'Starting…' : 'Not running'}{app.running && usage?.memoryBytes ? ` · ${formatSize(usage.memoryBytes)}` : ''}</div>
+                <div class="row-title" id="home-tile-{app.id}">{app.name}</div>
+                <div class="row-sub home-tile-pitch">{app.tagline || app.pitch}</div>
               </div>
             </div>
+            {#if broken(app)}
+              <div class="home-tile-alert" role="status"><Icon name="alert" size={14} /><span>Its app file is missing.</span></div>
+            {/if}
             <div class="home-tile-actions">
-              <button type="button" class="btn sm" class:primary={!app.running} disabled={busy || app.starting} onclick={() => run(() => onOpen(app), app.name)}>{app.running ? 'Open' : 'Start'}</button>
+              {#if shortcut}<span class="home-tile-keys" title={shortcut.title}><KeyChips keys={shortcut.display} os={shortcuts?.os ?? 'linux'} /></span>{/if}
               <span class="spacer"></span>
-              {#if app.running}<button type="button" class="btn ghost icon-only sm" title="Restart" aria-label="Restart {app.name}" disabled={busy} onclick={() => run(() => api.restartApp(app.id), app.name)}><Icon name="restart" size={15} /></button>{/if}
+              {#if broken(app)}
+                <button type="button" class="btn sm primary" disabled={busy} onclick={() => run(() => onFix(app, 'repair'), app.name)}>Fix</button>
+              {:else}
+                <button type="button" class="btn sm" disabled={busy || app.starting} aria-label="Try it: {app.name}" onclick={() => run(() => onOpen(app), app.name)}>Try it</button>
+              {/if}
               <button type="button" class="btn ghost icon-only sm" title="Settings" aria-label="{app.name} settings" disabled={busy} onclick={() => run(() => api.openAppSettings(app.id), app.name)}><Icon name="settings" size={15} /></button>
             </div>
-          </div>
+          </article>
         {/each}
       </div>
     {:else if !ui.loaded && ui.loadError}
@@ -189,10 +190,14 @@
   .home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
   .home-tile { display: grid; gap: 14px; padding: 14px; }
   .home-tile + .home-tile { margin-top: 0; }
-  .home-tile-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .home-tile-top { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
   .home-tile .row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .home-tile .row-sub { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-  .home-tile-actions { display: flex; align-items: center; gap: 4px; }
+  /* What the app does, in two lines at most, so every tile keeps one height. */
+  .home-tile-pitch { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; min-height: calc(2 * 1.45em); line-height: 1.45; }
+  .home-tile-actions { display: flex; align-items: center; gap: 4px; min-height: var(--h-control-sm, 28px); }
+  .home-tile-keys { display: inline-flex; min-width: 0; overflow: hidden; }
+  .home-tile-alert { display: flex; align-items: center; gap: 6px; color: var(--danger-ink); font-size: var(--fs-small); }
+  .home-tile.broken { border-color: var(--danger-ink); }
   .spacer { flex: 1; }
   .home-skel-a { width: 60%; }
   .home-skel-b { width: 40%; margin-top: 8px; }

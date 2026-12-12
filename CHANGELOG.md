@@ -7,7 +7,33 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [1.3.0] - 2026-12-11
 
+### Added
+
+- **New Arcade apps need no Tools release.** A catalog entry can carry an `install` object (contract 1: program
+  names, bundle id, Windows Run name, start at login, extra data folders, all optional with safe defaults). For an
+  app this build doesn't know, Tools validates it and then installs, updates, rolls back, repairs, launches, starts
+  at login, backs up, diagnoses and removes the app, and lists it in the tray and on Learn, with no code change.
+  The eight compiled apps keep their compiled contract. See `docs/dev/new-app.md`.
+
+### Changed
+
+- **Home shows your apps, not their processes.** Each app's tile says what it does, shows its shortcut and offers
+  **Try it**; "Running / Not running", Start, Restart and the memory line are gone (they stay in the app's details
+  and the tray). Something broken shows on its tile with one **Fix**, and a single health problem gets its fix
+  right in the notice. Home no longer samples usage every 10 s.
+- **Motion spec v2**, shared across the suite: dialogs, toasts and overlays enter in 160 ms from scale 0.97, menus
+  pop from their trigger, buttons settle at 0.97 on press, hover fades in 80 ms; keyboard changes stay instant and
+  reduced motion turns it all off.
+
 ### Fixed
+
+### Fixed
+
+- **Arcade Control's tray menu matches the other apps'.** It now offers Settings and its own items (Running apps, Updates, Storage) even when it isn't running, starting it on demand, plus Restart and Quit while it runs.
+- **Arcade Control shows up right away on a fresh install or after updating Tools.** A catalog saved by an older
+  Tools no longer hides apps the newer built-in catalog knows (the newer `updated` date wins), Tools refreshes the
+  catalog once in the background shortly after it starts (when update checks are on) and the window, tray and Home
+  pick up a changed catalog without a manual refresh, including after a scheduled update check.
 
 - **Catalog now refreshes during update checks and includes Arcade Control (`N13`).** Checking for updates (manual, window-open, or scheduled) now refreshes and caches `catalog.json` when online, updates the UI immediately so newly cataloged apps like Arcade Control appear as installed and update-managed, logs refresh failures with their URL to `arcade-tools.log`, and surfaces refresh failures in the UI. Updated the built-in catalog snapshot from upstream.
 - **Arcade helper progress window, notifications, and input de-duplication** via Arcade Link `v1.3.4` (`N14`..`N16`).

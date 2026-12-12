@@ -849,9 +849,10 @@ fn watch_state(
     locations: &arcade_link::Locations,
 ) -> (String, Vec<Option<(std::time::SystemTime, u64)>>) {
     let manifests = serde_json::to_string(registry.apps()).unwrap_or_default();
-    let endpoints = arcade_tools_core::apps::APPS
+    let endpoints = arcade_tools_core::apps::all()
         .iter()
-        .chain(std::iter::once(&"arcade.tools"))
+        .map(String::as_str)
+        .chain(std::iter::once("arcade.tools"))
         .map(|id| {
             std::fs::metadata(locations.endpoint(id))
                 .ok()
@@ -1265,8 +1266,16 @@ async fn open_releases(app: AppHandle, id: String) -> Result<()> {
     worker(move || {
         use tauri_plugin_opener::OpenerExt;
         arcade_tools_core::paths::app_id(&id)?;
+        // The catalog's repository (owner-allowlisted), so an app the catalog
+        // taught this Tools opens its own releases.
+        let url = desktop(&app)
+            .manager()?
+            .catalog()?
+            .app(&id)
+            .map(|entry| entry.releases_url())
+            .unwrap_or_else(|| arcade_link::manifest::releases_url(&id).to_owned());
         app.opener()
-            .open_url(arcade_link::manifest::releases_url(&id), None::<&str>)
+            .open_url(url, None::<&str>)
             .map_err(|e| Error::new("open", e.to_string()))
     })
     .await

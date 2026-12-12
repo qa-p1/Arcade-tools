@@ -182,7 +182,7 @@ impl Manager {
     pub fn adoptions(&self) -> Result<Vec<Adoption>> {
         let registry = Registry::load(&self.paths.link);
         let mut result = Vec::new();
-        for id in crate::apps::APPS {
+        for id in self.app_ids().iter().map(String::as_str) {
             let peer = registry.get(id);
             let receipt = self.receipt(id)?;
             let Some((executable, version)) = peer
@@ -284,7 +284,7 @@ impl Manager {
                 else { record.as_ref().and_then(first_update_rollback_notice).map(str::to_owned) };
             Ok(AppView { id: id.to_string(), name: app.name.clone(), pitch: app.pitch.clone(), tagline: app.display_tagline(), releases_url: app.releases_url(),
                 version: record.as_ref().map(|r| r.version.clone()).or_else(|| peer.map(|m| m.version.clone())), managed: matches!(class, InstallationClass::Managed | InstallationClass::LegacyManaged) || (id == ids::TOOLS && class == InstallationClass::SelfInstalled), installed: healthy,
-                running, starting, channel: prefs.channels.get(id).copied().or(record.as_ref().map(|r| r.channel)).unwrap_or_default(),
+                running, starting, on_demand: !app.resident || crate::apps::on_demand(id), channel: prefs.channels.get(id).copied().or(record.as_ref().map(|r| r.channel)).unwrap_or_default(),
                 installed_channel: record.as_ref().map(|r| r.channel).or_else(|| receipt.as_ref().and_then(|r| receipt_channel(r).ok())), healthy,
                 start_at_login: platform::autostart_enabled(&self.paths, id), login_supported: app.supported_install() && platform::login_supported(id, Os::current()), executable: executable.map(|p| p.display().to_string()),
                 data_folders: self.paths.data_folders(id, Os::current()).iter().map(|p| p.display().to_string()).collect(), reason,

@@ -10,7 +10,12 @@ impl Manager {
         let _lock = self.lock()?;
         let mut entries = Vec::new();
         let mut unreadable = Vec::new();
-        for id in crate::apps::APPS.into_iter().chain([ids::TOOLS]) {
+        for id in self
+            .app_ids()
+            .iter()
+            .map(String::as_str)
+            .chain([ids::TOOLS])
+        {
             let read = (|| -> Result<_> {
                 let Some(receipt) = self.receipt(id)? else {
                     return Ok(None);
@@ -61,9 +66,10 @@ impl Manager {
                 platform::remove(&path)?;
             }
         }
-        let ids: Vec<&str> = crate::apps::APPS
+        let apps = self.app_ids();
+        let ids: Vec<&str> = apps
             .iter()
-            .copied()
+            .map(String::as_str)
             .chain([ids::TOOLS])
             .collect();
         freed += installation::remove_orphan_snapshots(&self.paths, &ids)?;
@@ -80,7 +86,8 @@ impl Manager {
             return Ok(0);
         }
         let mut installed = Vec::new();
-        for id in crate::apps::APPS.iter().copied().chain([ids::TOOLS]) {
+        let apps = self.app_ids();
+        for id in apps.iter().map(String::as_str).chain([ids::TOOLS]) {
             if let Some(receipt) = self.receipt(id)? {
                 installed.push((id, receipt.version));
             }
@@ -92,7 +99,7 @@ impl Manager {
     pub fn cleanup_orphan_records(&self) -> Result<Vec<String>> {
         let _lock = self.lock()?;
         let mut removed = Vec::new();
-        for id in crate::apps::APPS.iter().copied() {
+        for id in self.app_ids().iter().map(String::as_str) {
             let file = self.paths.state().join(format!("{id}.json"));
             let Ok(bytes) = fs::read(&file) else { continue };
             let Ok(record) = serde_json::from_slice::<Record>(&bytes) else {
@@ -117,7 +124,12 @@ impl Manager {
     pub fn cleanup_stale_bundles(&self) -> Result<Vec<String>> {
         let _lock = self.lock()?;
         let mut removed = Vec::new();
-        for id in crate::apps::APPS.iter().copied().chain([ids::TOOLS]) {
+        for id in self
+            .app_ids()
+            .iter()
+            .map(String::as_str)
+            .chain([ids::TOOLS])
+        {
             let Some(receipt) = self.receipt(id)? else {
                 continue;
             };
