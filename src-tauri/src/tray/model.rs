@@ -213,6 +213,17 @@ impl TrayModel {
                     children.push(peer(id, format!("Restart {name}"), PeerCommand::Restart));
                 }
                 children.push(peer(id, format!("Quit {name}"), PeerCommand::Quit));
+            } else if on_demand {
+                // An on-demand app is normally not running, yet its menu matches the suite's: Open, Settings and
+                // its card's extras, each of which starts it (Restart and Quit only while it runs).
+                children.push(peer(id, "Settings", PeerCommand::Settings));
+                for extra in &document.additions.menu {
+                    if extra.kind == MenuKind::Separator {
+                        children.push(Item::Separator);
+                    } else if extra.kind != MenuKind::Toggle {
+                        children.push(peer(id, &extra.title, PeerCommand::Extra(extra.id.clone())));
+                    }
+                }
             } else if let Some(login) = state.login {
                 let mut entry = item(
                     &format!("{id}/login"),
@@ -395,6 +406,10 @@ mod tests {
             .unwrap();
         assert_eq!(title, "Arcade Control", "on demand: never \"Not running\"");
         assert!(matches!(&items[0], Item::Action { title, .. } if title == "Open Arcade Control"));
+        assert!(
+            matches!(&items[1], Item::Action { title, .. } if title == "Settings"),
+            "on demand: Settings without starting it first, like every other app"
+        );
         let model = model.with_system_updates(4, &prefs);
         assert!(model.badge);
         let entry = model

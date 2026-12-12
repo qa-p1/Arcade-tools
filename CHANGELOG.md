@@ -27,6 +27,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+### Fixed
+
+- **Arcade Control's tray menu matches the other apps'.** It now offers Settings and its own items (Running apps, Updates, Storage) even when it isn't running, starting it on demand, plus Restart and Quit while it runs.
 - **Arcade Control shows up right away on a fresh install or after updating Tools.** A catalog saved by an older
   Tools no longer hides apps the newer built-in catalog knows (the newer `updated` date wins), Tools refreshes the
   catalog once in the background shortly after it starts (when update checks are on) and the window, tray and Home

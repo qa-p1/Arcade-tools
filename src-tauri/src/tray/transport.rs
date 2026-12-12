@@ -26,7 +26,12 @@ pub fn call(
             Ok(client) => client,
             Err(error)
                 if error.code == ErrorCode::NotRunning
-                    && matches!(command, PeerCommand::Open | PeerCommand::ControlPage(_)) =>
+                    && (matches!(command, PeerCommand::Open | PeerCommand::ControlPage(_))
+                        || (arcade_tools_core::apps::on_demand(&manifest.id)
+                            && matches!(
+                                command,
+                                PeerCommand::Settings | PeerCommand::Extra(_)
+                            ))) =>
             {
                 client::launch_and_connect(locations, manifest, &me())?
             }
