@@ -41,6 +41,11 @@ pub struct UpdateSettings {
     pub enabled: bool,
     #[serde(default)]
     pub auto_update: BTreeMap<String, bool>,
+    /// Auto-update for an app with no choice of its own in `auto_update`. On only for people who started with Tools
+    /// 1.3 or later (quiet updates, `Manager::seed_first_run`); a preferences file written before then has no field,
+    /// so existing users keep every app off until they turn it on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub auto_update_default: bool,
     /// The version each app was rolled back from. Auto-update skips it (and
     /// anything older) until the user updates by hand or a newer release appears.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -54,8 +59,18 @@ impl Default for UpdateSettings {
         Self {
             enabled: true,
             auto_update: BTreeMap::new(),
+            auto_update_default: false,
             rolled_back: BTreeMap::new(),
         }
+    }
+}
+impl UpdateSettings {
+    /// Whether `id` updates itself while idle: its own choice, else the default for apps never set.
+    pub fn auto_update_for(&self, id: &str) -> bool {
+        self.auto_update
+            .get(id)
+            .copied()
+            .unwrap_or(self.auto_update_default)
     }
 }
 

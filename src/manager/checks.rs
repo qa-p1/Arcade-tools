@@ -133,7 +133,7 @@ impl Manager {
         if !settings.enabled {
             return Ok(deny("Update checks are off."));
         }
-        if !settings.auto_update.get(id).copied().unwrap_or(false) {
+        if !settings.auto_update_for(id) {
             return Ok(deny("Auto-update is off for this app."));
         }
         let registry = Registry::load(&self.paths.link);
