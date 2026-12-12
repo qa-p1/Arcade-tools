@@ -158,6 +158,9 @@ pub struct AppView {
     /// Its program runs but hasn't answered over the Link yet (just started, at login): cards say "Starting…", not
     /// "Not running".
     pub starting: bool,
+    /// Runs on demand (catalog `resident: false`, Arcade Control): nothing to
+    /// keep running, so no "Start all" and no process state on cards.
+    pub on_demand: bool,
     /// The selected channel (what the next update follows).
     pub channel: Channel,
     /// The channel of the installed build; differs from `channel` until the switch has been installed (TL-9).
@@ -320,6 +323,13 @@ impl Manager {
             hashes: Mutex::new(HashMap::new()),
             maintenance_attempts: Mutex::new(std::collections::HashSet::new()),
         }
+    }
+    /// Every app this Tools manages (not Tools): the compiled ones and those
+    /// the catalog's install contracts describe. Reads the catalog first so a
+    /// new app's contract is known before any page listed it.
+    pub fn app_ids(&self) -> Vec<String> {
+        let _ = self.catalog();
+        crate::apps::all()
     }
     fn lock(&self) -> Result<std::sync::MutexGuard<'_, ()>> {
         self.mutation

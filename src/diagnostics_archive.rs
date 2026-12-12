@@ -99,7 +99,14 @@ pub fn create_archive(
     let mut included_logs = 0;
     let receipts = Store::new(&paths.link);
 
-    for id in IDS {
+    // The compiled apps, Tools and every app the catalog taught this Tools.
+    let ids: std::collections::BTreeSet<String> = IDS
+        .iter()
+        .map(|id| (*id).to_owned())
+        .chain(crate::apps::all())
+        .collect();
+    for id in &ids {
+        let id = &id.as_str();
         let manifest_path = paths.link.manifest(id);
         let raw_manifest =
             read_regular_bounded(&paths.link.registry, &manifest_path, MAX_MANIFEST).ok();
@@ -217,9 +224,9 @@ pub fn issue_url(app_id: &str) -> Result<String> {
     } else {
         catalog
             .app(app_id)
+            .map(|app| app.repo.clone())
+            .or_else(|| crate::apps::catalog_contract(app_id).map(|c| c.repo.clone()))
             .ok_or_else(|| Error::new("app_id", "Choose an Arcade app from the list."))?
-            .repo
-            .clone()
     };
     crate::catalog::allowed_repo(&repo)?;
     let mut url = reqwest::Url::parse(&format!("https://github.com/{repo}/issues/new"))

@@ -47,8 +47,13 @@ fn compiled_repo(id: &str) -> String {
         .trim_end_matches("/releases")
         .to_owned()
 }
+/// Apps a test added to the served catalog (`FakeRelease::add_catalog_app`), by id.
+static EXTRA_REPOS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
 /// The repo as the catalog spells it, which is what the manager requests.
 pub fn catalog_repo(id: &str) -> String {
+    if let Some((_, repo)) = EXTRA_REPOS.lock().unwrap().iter().find(|(i, _)| i == id) {
+        return repo.clone();
+    }
     let catalog: serde_json::Value =
         serde_json::from_str(arcade_tools_core::catalog::SNAPSHOT).unwrap();
     catalog["apps"]
@@ -286,6 +291,29 @@ impl FakeRelease {
         .unwrap()
         .refresh_catalog();
         server
+    }
+    /// Adds `entry` to the catalog this server serves and refreshes the
+    /// user's saved copy, as a catalog change published after a Tools release.
+    pub fn add_catalog_app(&self, entry: serde_json::Value) {
+        let id = entry["id"].as_str().unwrap().to_owned();
+        let repo = entry["repo"].as_str().unwrap().to_owned();
+        let mut routes = self.routes.lock().unwrap();
+        let mut catalog: serde_json::Value =
+            serde_json::from_slice(&routes["/catalog.json"]).unwrap();
+        catalog["apps"].as_array_mut().unwrap().push(entry);
+        routes.insert(
+            "/catalog.json".into(),
+            serde_json::to_vec(&catalog).unwrap(),
+        );
+        drop(routes);
+        EXTRA_REPOS.lock().unwrap().push((id, repo));
+        arcade_tools_core::catalog::CatalogClient::with_url(
+            arcade_tools_core::paths::Paths::under(&self.root.path().join("user")),
+            arcade_tools_core::source::Source::test_server(&self.url).unwrap(),
+            &format!("{}catalog.json", self.url),
+        )
+        .unwrap()
+        .refresh_catalog();
     }
     pub fn publish(
         &self,

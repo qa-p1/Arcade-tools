@@ -118,6 +118,21 @@ pub(super) fn start_updates(
     if manager.paths.isolated {
         return Ok(());
     }
+    // One catalog refresh per start, off the UI and after the first frame, so
+    // an app published after this build (or after the saved copy) shows up
+    // without a manual refresh. Skipped when update checks are off: no
+    // network unless the user allows it.
+    if manager
+        .preferences()
+        .map(|prefs| prefs.updates.enabled)
+        .unwrap_or(false)
+    {
+        let (app, manager) = (app.clone(), manager.clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(2));
+            refresh_catalog_once(&app, &manager);
+        });
+    }
     let (tx, rx) = mpsc::channel();
     *state.update_wake.lock().unwrap_or_else(|e| e.into_inner()) = Some(tx);
     std::thread::spawn(move || loop {
@@ -147,6 +162,23 @@ pub(super) fn start_updates(
         }
     });
     Ok(())
+}
+/// Refresh the catalog and, when it changed, tell the window and the tray.
+fn refresh_catalog_once(app: &AppHandle, manager: &Manager) {
+    let key = |catalog: &arcade_tools_core::catalog::Catalog| {
+        serde_json::to_string(catalog).unwrap_or_default()
+    };
+    let before = manager.catalog().ok().map(|catalog| key(&catalog));
+    match manager.refresh_catalog_reporting() {
+        Ok((catalog, None)) if before.as_deref() != Some(key(&catalog).as_str()) => {
+            let _ = app.emit("catalog-changed", ());
+            if let Ok(tray) = crate::tray::service(app) {
+                tray.refresh_menu();
+            }
+        }
+        Ok(_) => {}
+        Err(error) => eprintln!("Catalog refresh at start: {error}"),
+    }
 }
 fn check(
     app: &AppHandle,

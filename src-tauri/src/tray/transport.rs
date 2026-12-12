@@ -46,7 +46,7 @@ pub fn quit_all(
     let running: Vec<_> = manifests
         .iter()
         .filter(|app| {
-            arcade_link::manifest::ids::APPS.contains(&app.id.as_str())
+            arcade_tools_core::apps::is_app(&app.id)
                 && states.get(&app.id).is_some_and(|state| state.running)
         })
         .collect();

@@ -430,7 +430,7 @@ export default {
     await sleep(200);
     assert(JSON.stringify((await changes()).at(-1)) === JSON.stringify({ kind: 'output', folder: '/home/user/Arcade results', askWhere: true }), JSON.stringify(await changes()));
   },
-  async 'An app whose program runs but has not answered yet says Starting…, not Not running'(page) {
+  async 'An app that is starting can not be tried twice, and Home does not say so'(page) {
     await page.evaluate(() => {
       const m = window.__mock;
       m.state.apps = m.state.apps.map((a) => (a.id === 'arcade.look' ? { ...a, starting: true } : a));
@@ -438,10 +438,22 @@ export default {
     });
     await tab(page, 'apps');
     await tab(page, 'home');
-    await page.waitForFunction(() => document.body.textContent.includes('Starting…'), null, { timeout: 3000 });
-    const row = page.locator('.home-tile', { hasText: 'Arcade Look' }).filter({ hasText: 'Starting…' });
-    assert(await row.count() >= 1, 'Look is not shown as starting');
-    assert(await row.first().locator('button:has-text("Start")').isDisabled(), 'Start is offered for an app that is starting');
+    const tile = page.locator('.home-tile', { hasText: 'Arcade Look' });
+    await page.waitForFunction(() => [...document.querySelectorAll('.home-tile')].some((t) => t.textContent.includes('Arcade Look') && t.querySelector('button[aria-label^="Try it"]')?.disabled), null, { timeout: 3000 });
+    assert(!/Starting…|Not running/.test(await tile.first().textContent()), 'Home shows process state');
+  },
+  async 'A missing app file shows on its tile with one Fix'(page) {
+    await page.evaluate(() => {
+      const m = window.__mock;
+      m.state.apps = m.state.apps.map((a) => (a.id === 'arcade.find' ? { ...a, healthy: false } : a));
+      m.emit('registry-changed', null);
+    });
+    await tab(page, 'apps');
+    await tab(page, 'home');
+    const tile = page.locator('.home-tile', { hasText: 'Arcade Find' });
+    await page.waitForFunction(() => document.querySelector('.home-tile.broken') !== null, null, { timeout: 3000 });
+    assert(await tile.locator('button', { hasText: 'Fix' }).count() === 1, 'no Fix on the broken tile');
+    assert(await page.locator('.home-tile.broken').count() === 1, 'other tiles show as broken');
   },
   async 'Home shows no crash notice when there are no reports'(page) {
     await tab(page, 'home');
