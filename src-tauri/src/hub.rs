@@ -218,14 +218,7 @@ fn check(
             if !update.update_available || update.held_back {
                 continue;
             }
-            if !manager
-                .preferences()?
-                .updates
-                .auto_update
-                .get(id)
-                .copied()
-                .unwrap_or(false)
-            {
+            if !manager.preferences()?.updates.auto_update_for(id) {
                 continue;
             }
             if state

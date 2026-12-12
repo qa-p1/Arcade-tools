@@ -139,6 +139,11 @@ fn apply(handle: &AppHandle, prefs: &crate::tray::settings::Preferences) {
             if let Ok(tray) = crate::tray::service(&pressed) {
                 tray.request_shortcuts();
             }
+            crate::desktop::publish_event(
+                &pressed,
+                arcade_tools_core::suite::SHORTCUT_USED,
+                serde_json::json!({"text": "shortcuts"}),
+            );
         })
         .map(|registered| {
             status.via = Some(registered.via);

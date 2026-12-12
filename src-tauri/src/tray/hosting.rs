@@ -15,6 +15,12 @@ pub fn document(link_enabled: bool, prefs: &Preferences) -> ManifestDocument {
         enabled: prefs.host_icons,
         excluded: prefs.excluded.clone(),
     });
+    // Suite events (Link 1.4): Tools says when its own global shortcut fires, like every app.
+    doc.additions.events.push(manifest::EventInfo {
+        id: arcade_tools_core::suite::SHORTCUT_USED.into(),
+        title: "Arcade Tools shortcut pressed".into(),
+        gives: None,
+    });
     doc
 }
 
@@ -100,6 +106,13 @@ impl Presence {
             }
             Ok(false) => {}
             Err(e) => self.last_error = Some(e.to_string()),
+        }
+    }
+
+    /// Tells `app.event` subscribers that something happened here (`shortcut.used` when Tools' shortcut fires).
+    pub fn publish_event(&self, event: &str, data: serde_json::Value) {
+        if let Some(server) = &self.server {
+            server.publish_event(event, data);
         }
     }
 

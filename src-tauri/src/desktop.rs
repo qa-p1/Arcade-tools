@@ -55,6 +55,10 @@ struct Desktop {
     reveal_pending: AtomicBool,
     /// The open-window trimmer (OPEN1) is running.
     trimming: AtomicBool,
+    /// When the window was last asked to show, until the page reports its first painted frame (PERF-3).
+    show_requested: Mutex<Option<std::time::Instant>>,
+    /// Request to first painted frame for the recent shows, for `app.status`'s `firstFrameMs`.
+    first_frame: Mutex<arcade_tools_core::suite::FirstFrameStats>,
     #[cfg(debug_assertions)]
     audit: Mutex<()>,
 }
@@ -90,6 +94,8 @@ impl Desktop {
             update_running: AtomicBool::new(false),
             reveal_pending: AtomicBool::new(false),
             trimming: AtomicBool::new(false),
+            show_requested: Mutex::new(None),
+            first_frame: Mutex::new(Default::default()),
             #[cfg(debug_assertions)]
             audit: Mutex::new(()),
         }
@@ -160,15 +166,29 @@ fn show(app: &AppHandle, state: &Desktop) {
             .as_secs(),
         Ordering::SeqCst,
     );
-    state
+    let opened = state
         .resident
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .open();
+    // A request while the window is already on screen only raises it: no frame to time. Asked before taking the
+    // lock: `is_visible` waits for the main thread, which `window_painted` may hold on that lock.
+    let visible = opened == resident::Open::ShowWindow
+        && app
+            .get_webview_window("main")
+            .is_some_and(|window| window.is_visible().unwrap_or(false));
+    if !visible {
+        state
+            .show_requested
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_or_insert_with(std::time::Instant::now);
+    }
     let app = app.clone();
     let handle = app.clone();
     let _ = handle.run_on_main_thread(move || {
         if let Some(window) = app.get_webview_window("main") {
+            // Warm (closed within the grace) or already open: the page is drawn, so it shows at once.
             reveal(&window);
             return;
         }
@@ -259,6 +279,8 @@ fn reveal(window: &tauri::WebviewWindow) {
     let _ = window.show();
     let _ = window.unminimize();
     let _ = window.set_focus();
+    // The page answers with `window_painted` on its next animation frame, which closes the first-frame sample.
+    let _ = window.emit("window-shown", ());
 }
 
 fn reveal_pending_window(app: &AppHandle) {
@@ -278,6 +300,38 @@ fn reveal_pending_window(app: &AppHandle) {
 fn window_ready(app: AppHandle) {
     reveal_pending_window(&app);
     trim_while_open(app);
+}
+
+/// The page painted a frame after the window was shown: the end of a first-frame sample (PERF-3).
+#[tauri::command]
+fn window_painted(app: AppHandle) {
+    let state = desktop(&app);
+    let started = state
+        .show_requested
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take();
+    if let Some(started) = started {
+        let ms = u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX);
+        state
+            .first_frame
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .record(ms);
+        audit(&app, json!({"event": "first-frame", "ms": ms}));
+    }
+}
+
+/// Tells `app.event` subscribers that something happened in Tools (its shortcut fired); nothing when Link is off.
+pub(crate) fn publish_event(app: &AppHandle, event: &str, data: Value) {
+    if let Some(presence) = desktop(app)
+        .presence
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+    {
+        presence.publish_event(event, data);
+    }
 }
 
 /// OPEN1 (AUDIT/memory.md): while the window is open, this process gives freed heap and cold code pages back 2 s
@@ -438,7 +492,13 @@ impl Handler for LinkHandler {
     }
     fn status(&self) -> Value {
         let background = self.state.background.load(Ordering::SeqCst);
-        json!({"mode": if background { "background" } else { "foreground" }, "background": background, "busy": self.state.active.load(Ordering::SeqCst), "lastUsed": self.state.last_used.load(Ordering::SeqCst)})
+        let first_frame = self
+            .state
+            .first_frame
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .to_json();
+        json!({"mode": if background { "background" } else { "foreground" }, "background": background, "busy": self.state.active.load(Ordering::SeqCst), "lastUsed": self.state.last_used.load(Ordering::SeqCst), "firstFrameMs": first_frame})
     }
     fn activate(&self) -> std::result::Result<(), LinkError> {
         show(&self.app, &self.state);
@@ -703,6 +763,13 @@ fn initialize_desktop(app: &AppHandle) -> Result<Arc<Manager>> {
         }
         if let Err(error) = manager.cleanup_interrupted() {
             eprintln!("Interrupted operation cleanup: {error}");
+        }
+        // Quiet updates (plan move 11): someone who starts with this Tools gets auto-update for idle apps and no
+        // What's new card; existing preferences are left as they are. Test runs keep their own preferences.
+        if !manager.paths.isolated {
+            if let Err(error) = manager.seed_first_run() {
+                eprintln!("First-run preferences: {error}");
+            }
         }
         let prefs = manager.preferences()?;
         state
@@ -1362,7 +1429,7 @@ fn request_close(app: &AppHandle) {
         .lock()
         .unwrap()
         .close(state.active.load(Ordering::SeqCst));
-    if close == resident::Close::DestroyWindow {
+    if let resident::Close::HideWindow { hide } = close {
         state.background.store(true, Ordering::SeqCst);
         state.last_used.store(
             std::time::SystemTime::now()
@@ -1371,9 +1438,20 @@ fn request_close(app: &AppHandle) {
                 .as_secs(),
             Ordering::SeqCst,
         );
+        *state
+            .show_requested
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = None;
+        // Hidden, not destroyed: reopening within the grace shows the drawn page at once (PERF-3). After the grace
+        // the window is destroyed and W1 releases its memory, as a close did before.
         if let Some(window) = app.get_webview_window("main") {
-            let _ = window.destroy();
+            let _ = window.hide();
         }
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(resident::WARM_GRACE);
+            release_warm_window(&app, hide);
+        });
     } else if close == resident::Close::Busy {
         let _ = app.emit(
             "manager-message",
@@ -1382,6 +1460,26 @@ fn request_close(app: &AppHandle) {
     } else {
         request_quit(app);
     }
+}
+
+/// Ends a warm window's grace: destroys it if it is still the window hidden by `hide`. Checked again on the main
+/// thread, where a show that raced the timer has already marked it shown.
+fn release_warm_window(app: &AppHandle, hide: u64) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let state = desktop(&handle);
+        if !state
+            .resident
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .release(hide)
+        {
+            return;
+        }
+        if let Some(window) = handle.get_webview_window("main") {
+            let _ = window.destroy();
+        }
+    });
 }
 
 fn request_quit(app: &AppHandle) {
@@ -1593,6 +1691,7 @@ pub fn run(background: bool, quit: bool) {
             hub::download_engine,
             ui_rendered,
             window_ready,
+            window_painted,
             crate::shortcuts::shortcuts_index,
             crate::shortcuts::current_shortcut_app,
             crate::shortcuts::shortcut_labels,

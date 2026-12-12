@@ -113,6 +113,16 @@ fn peer(app: &str, title: impl Into<String>, command: PeerCommand) -> Item {
     )
 }
 
+/// The Troubleshooting submenu: process controls (Restart, Start all) one level down. No glyph (an empty one).
+pub const TROUBLESHOOTING: &str = "Troubleshooting";
+fn troubleshooting(items: Vec<Item>) -> Item {
+    Item::Submenu {
+        title: TROUBLESHOOTING.into(),
+        glyph: String::new(),
+        items,
+    }
+}
+
 impl TrayModel {
     /// Arcade Control's system update count (its daily check, `updates.json`): an entry that opens Control's
     /// Updates page, after Tools' own updates, and the dot on Tools' icon (Control SPEC §4.3).
@@ -177,15 +187,9 @@ impl TrayModel {
             let name = Some(document.manifest.name.trim())
                 .filter(|name| !name.is_empty())
                 .unwrap_or_else(|| arcade_tools_core::apps::app_name(id));
-            let mut children = vec![peer(
-                id,
-                if state.running || on_demand {
-                    format!("Open {name}")
-                } else {
-                    format!("Start {name}")
-                },
-                PeerCommand::Open,
-            )];
+            // Open starts an app that isn't running (Link's launch), so the menu never says whether it runs
+            // (UI-3 as changed by the premium plan: the machinery stays out of sight).
+            let mut children = vec![peer(id, format!("Open {name}"), PeerCommand::Open)];
             if state.running {
                 if state.methods.iter().any(|m| m == "app.settings") {
                     children.push(peer(id, "Settings", PeerCommand::Settings));
@@ -209,8 +213,13 @@ impl TrayModel {
                     }
                 }
                 children.push(Item::Separator);
+                // Restart lives one level down, under Troubleshooting (UI-3 as changed by the premium plan).
                 if state.methods.iter().any(|m| m == "app.restart") {
-                    children.push(peer(id, format!("Restart {name}"), PeerCommand::Restart));
+                    children.push(troubleshooting(vec![peer(
+                        id,
+                        format!("Restart {name}"),
+                        PeerCommand::Restart,
+                    )]));
                 }
                 children.push(peer(id, format!("Quit {name}"), PeerCommand::Quit));
             } else if on_demand {
@@ -239,14 +248,10 @@ impl TrayModel {
                 children.push(entry);
             }
             let mut title = name.to_owned();
-            if !state.running && !on_demand {
-                // With Arcade Link off, the app may well be running; Tools
-                // just can't reach it.
-                title.push_str(if document.manifest.settings.link_enabled {
-                    " · Not running"
-                } else {
-                    " · Connections off"
-                });
+            if !state.running && !on_demand && !document.manifest.settings.link_enabled {
+                // With Arcade Link off, the app may well be running; Tools just can't reach it. Whether an app
+                // runs is not shown otherwise.
+                title.push_str(" · Connections off");
             }
             if prefs.excluded.iter().any(|e| e == id) {
                 title.push_str(" · Own icon");
@@ -259,8 +264,12 @@ impl TrayModel {
         }
         items.extend([
             Item::Separator,
-            item("tools/start-all", "Start all Arcade apps", Action::StartAll),
             item("tools/quit-all", "Quit all Arcade apps", Action::QuitAll),
+            troubleshooting(vec![item(
+                "tools/start-all",
+                "Start all Arcade apps",
+                Action::StartAll,
+            )]),
             Item::Separator,
             item("tools/quit", "Quit Arcade Tools", Action::QuitTools),
         ]);
@@ -316,7 +325,12 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(submenus[0].0, "Arcade Box · Not running");
+        assert_eq!(submenus[0].0, "Arcade Box", "never \"Not running\" (UI-3)");
+        assert!(matches!(&submenus[0].1[0], Item::Action { title, .. } if title == "Open Arcade Box"));
+        // Find runs: Restart is one level down, under Troubleshooting, never at the top of its menu.
+        assert!(!submenus[1].1.iter().any(|i| matches!(i, Item::Action { action: Action::Peer { command: PeerCommand::Restart, .. }, .. })));
+        assert!(submenus[1].1.iter().any(|i| matches!(i, Item::Submenu { title, items, .. } if title == TROUBLESHOOTING
+            && matches!(&items[..], [Item::Action { title, action: Action::Peer { command: PeerCommand::Restart, .. }, .. }] if title == "Restart Arcade Find"))));
         assert_eq!(submenus[1].0, "Arcade Find · Own icon");
         assert!(submenus[0].1.iter().any(|i| matches!(
             i,
@@ -369,7 +383,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(titles, ["Arcade Notes · Not running"]);
+        assert_eq!(titles, ["Arcade Notes", TROUBLESHOOTING]);
     }
 
     #[test]
@@ -387,6 +401,9 @@ mod tests {
         assert_eq!(&titles[..2], ["Open Arcade Tools", "Updates (3)"]);
         assert!(titles[2].starts_with("Show shortcuts"));
         assert_eq!(&titles[titles.len() - 2..], ["-", "Quit Arcade Tools"]);
+        // Start all is machinery: under Troubleshooting, not at the top level.
+        assert!(!titles.contains(&"Start all Arcade apps"));
+        assert!(titles.contains(&TROUBLESHOOTING));
     }
 
     #[test]
