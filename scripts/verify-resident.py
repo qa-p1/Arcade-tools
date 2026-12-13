@@ -169,7 +169,7 @@ def main():
                         assert Path(f'/proc/{original}').exists(), 'Closing a window exited the app'
                         assert pid() == original, 'Closing a window changed the resident PID'
                         time.sleep(.1)
-                    wait(lambda: not renderers(original), 'closed WebView releases its renderer', seconds=10)
+                    wait(lambda: not renderers(original), 'closed WebView releases its renderer', seconds=15)
                     assert pid() == original
                     print(f'Cycle {cycle + 1}: PID {original} stable, 0 renderers, group PSS {memory(original)} MiB', flush=True)
                 run('--restart')

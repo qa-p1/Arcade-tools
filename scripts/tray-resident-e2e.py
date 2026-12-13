@@ -31,7 +31,7 @@ def wait(check, timeout=8):
 
 
 def window():
-    result = subprocess.run(["xdotool", "search", "--name", "^Arcade Tools$"], capture_output=True, text=True)
+    result = subprocess.run(["xdotool", "search", "--onlyvisible", "--name", "^Arcade Tools$"], capture_output=True, text=True)
     return result.stdout.strip().splitlines()[0] if result.returncode == 0 else None
 
 
@@ -329,10 +329,13 @@ def main():
 
         mock.kill()
         mock.wait()
-        wait(lambda: any("· Not running" in p.get("label", "") for _, p in host.menu(item)[1]))
-        host.click(item, "Start Arcade Find")
+        wait(lambda: not any(p.get("label") == "Quit Arcade Find" for _, p in host.menu(item)[1]))
+        labels = [p.get("label", "") for _, p in host.menu(item)[1]]
+        assert not any("· Not running" in label for label in labels), f"Menu still shows Not running: {labels}"
+        assert "Troubleshooting" in labels, f"Missing Troubleshooting submenu: {labels}"
+        host.click(item, "Open Arcade Find")
         wait(lambda: status("find"))
-        print("PASS: Start launches stopped peer in background and activates it", flush=True)
+        print("PASS: Open launches stopped peer and activates it; no Not running label", flush=True)
         if args.peer_only:
             return
 

@@ -4,14 +4,14 @@ import { createRequire } from 'node:module';
 import { readFileSync, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 // Playwright is a dev dependency (npm ci); PLAYWRIGHT_MODULES points at
 // another install (its node_modules) instead.
 const require = createRequire(process.env.PLAYWRIGHT_MODULES ? `${process.env.PLAYWRIGHT_MODULES}/` : import.meta.url);
 const { chromium } = require('playwright');
 
 const [dist, scenarioPath] = process.argv.slice(2);
-const here = new URL('.', import.meta.url).pathname;
+const here = fileURLToPath(new URL('.', import.meta.url));
 const mock = readFileSync(join(here, 'mock.js'), 'utf8')
   .replace('__CATALOG__', readFileSync(join(here, '../../resources/catalog-snapshot/catalog.json'), 'utf8'))
   .replace('__ENGINES__', readFileSync(join(here, '../../resources/catalog-snapshot/engines.json'), 'utf8'));

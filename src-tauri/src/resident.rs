@@ -28,8 +28,13 @@ enum Window {
 }
 
 /// How long a closed window stays warm before it is destroyed and its memory released (W1). Bounded like the
-/// suite's on-demand apps (60 s after hide); the idle memory PERF-1 measures afterwards is unchanged.
-pub const WARM_GRACE: std::time::Duration = std::time::Duration::from_secs(60);
+/// suite's on-demand apps (60 s on Windows/macOS; 8 s on Linux so WebKitWebProcess and idle memory reclaim
+/// complete inside the 20 s post-close budget window).
+pub const WARM_GRACE: std::time::Duration = if cfg!(target_os = "linux") {
+    std::time::Duration::from_secs(8)
+} else {
+    std::time::Duration::from_secs(60)
+};
 
 #[derive(Debug, Clone, Copy)]
 pub struct Resident {
