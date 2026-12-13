@@ -88,6 +88,7 @@ impl Resident {
     }
 
     /// Whether the window exists but is hidden.
+    #[cfg(test)]
     pub fn warm(&self) -> bool {
         self.window == Window::Warm
     }

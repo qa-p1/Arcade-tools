@@ -21,7 +21,7 @@ version = "1.3.0"
 # against a local checkout instead, add to .cargo/config.toml (not committed):
 #   [patch."https://github.com/qa-p1/Arcade-Link"]
 #   arcade-link = { path = "<path to>/Arcade-link/crates/arcade-link" }
-arcade-link = { git = "https://github.com/qa-p1/Arcade-Link", tag = "v1.3.4", features = ["watch", "install", "engines", "trayhost", "release"] }
+arcade-link = { git = "https://github.com/qa-p1/Arcade-Link", rev = "2d2895be3b5312e4538bf72d7bdd08e3610145f8", features = ["watch", "install", "engines", "trayhost", "release"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls"] }

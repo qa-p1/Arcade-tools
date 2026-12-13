@@ -8,7 +8,6 @@ use arcade_tools_core::manager::{me, LaunchMode};
 use arcade_tools_core::suite::{self, FamilyChange};
 use arcade_tools_core::{Error, Result};
 use serde::Serialize;
-use serde_json::json;
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -80,8 +79,7 @@ pub async fn tour_watch(app: AppHandle, id: String, shortcut: String) -> Result<
                     ) {
                         break client;
                     }
-                    if Instant::now() >= deadline || WATCHES.load(Ordering::SeqCst) != generation
-                    {
+                    if Instant::now() >= deadline || WATCHES.load(Ordering::SeqCst) != generation {
                         return Ok(TourWatch { live: false });
                     }
                     std::thread::sleep(Duration::from_millis(60));
@@ -267,9 +265,7 @@ pub async fn decline_mac_shortcuts(app: AppHandle) -> Result<()> {
 }
 
 fn index_changed(app: &AppHandle) {
-    if let Some(service) =
-        app.try_state::<std::sync::Arc<crate::index_service::IndexService>>()
-    {
+    if let Some(service) = app.try_state::<std::sync::Arc<crate::index_service::IndexService>>() {
         service.changed();
     }
 }
@@ -383,9 +379,4 @@ mod tests {
         #[cfg(target_os = "linux")]
         assert_eq!(super::material(), None);
     }
-}
-
-#[allow(dead_code)]
-fn _json_is_used() -> serde_json::Value {
-    json!({})
 }

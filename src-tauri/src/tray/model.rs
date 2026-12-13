@@ -326,9 +326,20 @@ mod tests {
             })
             .collect();
         assert_eq!(submenus[0].0, "Arcade Box", "never \"Not running\" (UI-3)");
-        assert!(matches!(&submenus[0].1[0], Item::Action { title, .. } if title == "Open Arcade Box"));
+        assert!(
+            matches!(&submenus[0].1[0], Item::Action { title, .. } if title == "Open Arcade Box")
+        );
         // Find runs: Restart is one level down, under Troubleshooting, never at the top of its menu.
-        assert!(!submenus[1].1.iter().any(|i| matches!(i, Item::Action { action: Action::Peer { command: PeerCommand::Restart, .. }, .. })));
+        assert!(!submenus[1].1.iter().any(|i| matches!(
+            i,
+            Item::Action {
+                action: Action::Peer {
+                    command: PeerCommand::Restart,
+                    ..
+                },
+                ..
+            }
+        )));
         assert!(submenus[1].1.iter().any(|i| matches!(i, Item::Submenu { title, items, .. } if title == TROUBLESHOOTING
             && matches!(&items[..], [Item::Action { title, action: Action::Peer { command: PeerCommand::Restart, .. }, .. }] if title == "Restart Arcade Find"))));
         assert_eq!(submenus[1].0, "Arcade Find · Own icon");

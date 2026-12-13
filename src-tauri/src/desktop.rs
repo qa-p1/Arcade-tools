@@ -2,6 +2,8 @@
 mod hub;
 #[path = "maintenance.rs"]
 mod maintenance;
+#[path = "suite_commands.rs"]
+mod suite_commands;
 use crate::tray::hosting::Presence;
 use crate::{hotkey, index_service, resident, tray};
 use arcade_link::client::Client;
@@ -1692,6 +1694,16 @@ pub fn run(background: bool, quit: bool) {
             ui_rendered,
             window_ready,
             window_painted,
+            suite_commands::tour_watch,
+            suite_commands::tour_stop,
+            suite_commands::set_tour,
+            suite_commands::whats_new_seen,
+            suite_commands::mac_shortcut_plan,
+            suite_commands::apply_mac_shortcuts,
+            suite_commands::revert_mac_shortcuts,
+            suite_commands::decline_mac_shortcuts,
+            suite_commands::print_page,
+            suite_commands::window_material,
             crate::shortcuts::shortcuts_index,
             crate::shortcuts::current_shortcut_app,
             crate::shortcuts::shortcut_labels,
