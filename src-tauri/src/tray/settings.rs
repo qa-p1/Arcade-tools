@@ -51,8 +51,10 @@ impl Preferences {
 
     pub fn normalize(&mut self, previous: &Self) -> Result<()> {
         self.shortcut = self.shortcut.trim().to_owned();
-        arcade_tools_overlay::registration::parse(&self.shortcut)
-            .map_err(|error| Error::new("shortcut", error))?;
+        if self.shortcuts_enabled || !self.shortcut.is_empty() {
+            arcade_tools_overlay::registration::validate(&self.shortcut)
+                .map_err(|error| Error::new("shortcut", error))?;
+        }
         if self
             .excluded
             .iter()

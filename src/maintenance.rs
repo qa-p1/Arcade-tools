@@ -43,6 +43,22 @@ fn launcher_targets(paths: &Paths, receipt: &Receipt, text: &str) -> bool {
     false
 }
 
+fn paths_equal(a: &Path, b: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        let clean = |path: &Path| {
+            let text = path.to_string_lossy();
+            let stripped = text.strip_prefix(r"\\?\").unwrap_or(&text);
+            stripped.replace('/', "\\")
+        };
+        clean(a).eq_ignore_ascii_case(&clean(b))
+    }
+    #[cfg(not(windows))]
+    {
+        a == b
+    }
+}
+
 /// Only receipt-owned paths are eligible. A missing login entry is an off
 /// choice, not damage; an existing disabled entry must stay disabled.
 pub(crate) fn drift(paths: &Paths, receipt: &Receipt) -> Vec<PathBuf> {
@@ -68,6 +84,7 @@ pub(crate) fn drift(paths: &Paths, receipt: &Receipt) -> Vec<PathBuf> {
         }
     }
     let registry = paths.link.registry.join(format!("{}.json", receipt.id));
+    let expected_executable = installation::executable(paths, receipt);
     let registered = read_bounded(&registry, 1024 * 1024)
         .ok()
         .and_then(|bytes| {
@@ -75,13 +92,25 @@ pub(crate) fn drift(paths: &Paths, receipt: &Receipt) -> Vec<PathBuf> {
                 .ok()
         })
         .is_some_and(|doc| {
-            doc.manifest.id == receipt.id
-                && Path::new(&doc.manifest.executable) == installation::executable(paths, receipt)
+            if doc.manifest.id != receipt.id {
+                return false;
+            }
+            let manifest_exe = Path::new(&doc.manifest.executable);
+            if paths_equal(manifest_exe, &expected_executable)
                 && release::versions_match(
                     &doc.manifest.version,
                     &receipt.version,
                     release::Channel::Stable,
                 )
+            {
+                return true;
+            }
+            // A live development build (target/debug or target/release) shares the
+            // Link registry while a permanent copy is also installed. Leave its
+            // manifest alone while the binary exists so maintenance doesn't loop
+            // overwriting it; once the dev build is removed, repair restores the
+            // installed copy's manifest.
+            arcade_link::install::is_dev_build(manifest_exe) && manifest_exe.is_file()
         });
     if !registered {
         broken.push(registry);
@@ -205,7 +234,7 @@ fn restore_manifest(
     let doc = arcade_link::manifest::ManifestDocument::from_json(text)
         .map_err(|error| Error::new("manifest", error))?;
     if doc.manifest.id != receipt.id
-        || Path::new(&doc.manifest.executable) != executable
+        || !paths_equal(Path::new(&doc.manifest.executable), executable)
         || !release::versions_match(
             &doc.manifest.version,
             &receipt.version,
@@ -393,6 +422,79 @@ fn repair(
         ));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod drift_tests {
+    use super::*;
+    use arcade_link::manifest::{self, Manifest, ManifestDocument};
+    use arcade_link::receipt::{Integration, ManagedBy};
+
+    fn sample_receipt(exe: &Path) -> Receipt {
+        Receipt {
+            schema: 1,
+            id: "arcade.control".into(),
+            version: "1.0.3".into(),
+            channel: "stable".into(),
+            method: if cfg!(windows) {
+                InstallMethod::WindowsInstaller
+            } else {
+                InstallMethod::Appimage
+            },
+            managed_by: ManagedBy::Tools,
+            path: exe.to_path_buf(),
+            integration: Integration::default(),
+            previous: None,
+            installed_at: "2026-01-01T00:00:00Z".into(),
+            updated_at: "2026-01-01T00:00:00Z".into(),
+        }
+    }
+
+    #[test]
+    fn live_dev_build_manifest_does_not_trigger_repair_loop() {
+        let root = tempfile::tempdir().unwrap();
+        let paths = Paths::under(root.path());
+        let installed = paths
+            .home
+            .join("Programs/Arcade Control/arcade-control.exe");
+        fs::create_dir_all(installed.parent().unwrap()).unwrap();
+        fs::write(&installed, b"installed").unwrap();
+        let dev_repo = root.path().join("repos/Arcade-control");
+        let dev = dev_repo.join("target/release/arcade-control.exe");
+        fs::create_dir_all(dev.parent().unwrap()).unwrap();
+        fs::write(
+            dev_repo.join("Cargo.toml"),
+            b"[package]\nname = \"arcade-control\"\n",
+        )
+        .unwrap();
+        fs::write(&dev, b"dev").unwrap();
+
+        let receipt = sample_receipt(&installed);
+        let doc: ManifestDocument =
+            Manifest::new("arcade.control", "1.1.0", &dev.to_string_lossy()).into();
+        manifest::write_document(&paths.link, &doc).unwrap();
+
+        // While the dev binary exists, Tools leaves its manifest alone instead of looping.
+        assert!(drift(&paths, &receipt).is_empty());
+
+        // Once the dev build is removed, drift flags the registry so Tools restores the installed manifest.
+        fs::remove_file(&dev).unwrap();
+        assert_eq!(
+            drift(&paths, &receipt),
+            vec![paths.link.registry.join("arcade.control.json")]
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_path_comparison_ignores_case_and_verbatim_prefix() {
+        assert!(paths_equal(
+            Path::new(r"C:\Users\Test\AppData\Local\Programs\Arcade Control\arcade-control.exe"),
+            Path::new(
+                r"\\?\c:\users\test\appdata\local\programs\arcade control\arcade-control.exe"
+            )
+        ));
+    }
 }
 
 #[cfg(all(test, unix))]

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api } from '../lib/api';
+  import { api, type ShortcutApplyOptions } from '../lib/api';
   import { normalizeChord } from '../lib/chords';
   import type { ArcadeShortcut, ShortcutsIndex } from '../lib/shortcuts';
   import { saveTray, tray, loadTray } from '../lib/traySettings.svelte';
@@ -22,15 +22,15 @@
     return [...arcade, ...wm];
   }
 
-  async function apply(chord: string): Promise<void> {
+  async function apply(chord: string, options?: ShortcutApplyOptions): Promise<void> {
     message = '';
     if (shortcut.app === 'arcade.tools') {
       // Tools' own overlay shortcut is a tray preference (also in Settings).
       if (!tray.view) await loadTray();
-      await saveTray({ shortcut: chord });
+      await saveTray({ shortcut: chord }, options);
       if (tray.error) throw new Error(tray.error);
     } else {
-      const result = await api.setAppShortcut(shortcut.app, shortcut.id, chord);
+      const result = await api.setAppShortcut(shortcut.app, shortcut.id, chord, options);
       if (!result.applied) message = `${shortcut.name} saved the shortcut, but ${result.via} needs a step from you${result.hint ? `: ${result.hint}` : '.'}`;
     }
     current = chord;
@@ -38,7 +38,7 @@
 </script>
 <div class="rebind-control">
   {#if shortcut.rebindable}
-    <ShortcutRecorder value={current} label="Shortcut for {shortcut.title}" {conflictsFor} onApply={apply} />
+    <ShortcutRecorder value={current} label="Shortcut for {shortcut.title}" targetApp={shortcut.app} targetShortcut={shortcut.id} {conflictsFor} onApply={apply} />
   {:else}
     <button type="button" class="btn sm ghost" onclick={() => void api.openAppSettings(shortcut.app).catch((error) => message = `Couldn't open ${shortcut.name}'s settings. ${error.message ?? String(error)}`)}>Open app settings</button>
   {/if}

@@ -434,7 +434,49 @@ struct LinkHandler {
 }
 impl Handler for LinkHandler {
     fn methods(&self) -> Vec<String> {
-        vec!["app.settings".into(), "app.restart".into()]
+        vec![
+            "app.settings".into(),
+            "app.restart".into(),
+            "app.shortcuts.set".into(),
+        ]
+    }
+    fn shortcuts_set(
+        &self,
+        id: &str,
+        accelerator: &str,
+    ) -> std::result::Result<arcade_link::app::ShortcutSetResult, LinkError> {
+        if id != "cheat-sheet" {
+            return Err(LinkError::not_found(format!("unknown shortcut {id:?}")));
+        }
+        let service =
+            tray::service(&self.app).map_err(|error| LinkError::unavailable(error.message))?;
+        let mut prefs = service.preferences();
+        let trimmed = accelerator.trim();
+        if trimmed.is_empty() {
+            prefs.shortcuts_enabled = false;
+        } else {
+            prefs.shortcuts_enabled = true;
+            prefs.shortcut = trimmed.to_owned();
+        }
+        service.apply_preferences(prefs).map_err(|error| {
+            LinkError::new(arcade_link::ErrorCode::UnsupportedInput, error.message)
+        })?;
+        service.request_index_refresh();
+        let status = hotkey::status(&self.app);
+        let via = match status.via {
+            Some(arcade_tools_overlay::registration::Via::HyprlandRuntime) => {
+                arcade_link::app::ShortcutVia::HyprlandRuntime
+            }
+            Some(arcade_tools_overlay::registration::Via::Manual) => {
+                arcade_link::app::ShortcutVia::Manual
+            }
+            _ => arcade_link::app::ShortcutVia::Native,
+        };
+        Ok(arcade_link::app::ShortcutSetResult {
+            applied: status.error.is_none(),
+            via,
+            hint: status.hint.or(status.error),
+        })
     }
     fn restart_ready(&self, _: &str) -> std::result::Result<(), LinkError> {
         if self.state.active.load(Ordering::SeqCst) {
@@ -1708,6 +1750,9 @@ pub fn run(background: bool, quit: bool) {
             crate::shortcuts::current_shortcut_app,
             crate::shortcuts::shortcut_labels,
             crate::shortcuts::set_shortcut_label,
+            crate::shortcuts::start_shortcut_recording,
+            crate::shortcuts::stop_shortcut_recording,
+            crate::shortcuts::check_shortcut_conflict,
             crate::shortcuts::set_app_shortcut,
             tray::tray_get_settings,
             tray::tray_set_settings,

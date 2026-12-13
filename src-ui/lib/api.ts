@@ -229,6 +229,26 @@ export interface UiRenderReport {
   phase: string;
 }
 
+export interface ShortcutConflictInfo {
+  kind: 'arcade' | 'system' | 'held' | 'wm';
+  message: string;
+  canOverwrite: boolean;
+  overwriteLabel: string;
+  ownerApp?: string;
+  ownerShortcut?: string;
+}
+
+export interface ShortcutRecordEvent {
+  kind: 'held' | 'chord' | 'invalid' | 'cancel' | 'clear';
+  value?: string;
+}
+
+export interface ShortcutApplyOptions {
+  force?: boolean;
+  takeFromApp?: string;
+  takeFromShortcut?: string;
+}
+
 export interface ManagerFailure {
   code: string;
   message: string;
@@ -331,7 +351,19 @@ export const api = {
   uninstallToolsOnly: (removeData: boolean) => invoke<void>('uninstall_tools_only', { removeData }),
   uninstallAll: (plan: UninstallPlan) => invoke<{ results: { app: string; removed: boolean; reason: string }[] }>('uninstall_all', { plan }),
   uiRendered: (report: UiRenderReport) => invoke<void>('ui_rendered', { report }),
-  setAppShortcut: (id: string, shortcut: string, accelerator: string) => invoke<{ applied: boolean; via: string; hint?: string }>('set_app_shortcut', { id, shortcut, accelerator }),
+  startShortcutRecording: () => invoke<boolean>('start_shortcut_recording'),
+  stopShortcutRecording: () => invoke<void>('stop_shortcut_recording'),
+  checkShortcutConflict: (targetApp: string, targetShortcut: string, accelerator: string) =>
+    invoke<ShortcutConflictInfo | null>('check_shortcut_conflict', { targetApp, targetShortcut, accelerator }),
+  setAppShortcut: (id: string, shortcut: string, accelerator: string, options?: ShortcutApplyOptions) =>
+    invoke<{ applied: boolean; via: string; hint?: string }>('set_app_shortcut', {
+      id,
+      shortcut,
+      accelerator,
+      force: options?.force ?? null,
+      takeFromApp: options?.takeFromApp ?? null,
+      takeFromShortcut: options?.takeFromShortcut ?? null,
+    }),
   shortcutsIndex: () => invoke<ShortcutsIndex | null>('shortcuts_index'),
   rebuildShortcutIndex: () => invoke<{ error: string | null }>('rebuild_shortcut_index'),
   currentShortcutApp: () => invoke<string | null>('current_shortcut_app'),
@@ -355,6 +387,8 @@ export const appEvents = {
   catalogChanged: (handler: () => void): Promise<UnlistenFn> => listen('catalog-changed', handler),
   updatesChanged: (handler: (state: UpdateState) => void): Promise<UnlistenFn> =>
     listen<UpdateState>('updates-changed', ({ payload }) => handler(payload)),
+  shortcutRecord: (handler: (event: ShortcutRecordEvent) => void): Promise<UnlistenFn> =>
+    listen<ShortcutRecordEvent>('shortcut-record', ({ payload }) => handler(payload)),
 };
 
 /** Whether the app's update is listed and counted (Updates page, Home, the tab badge), as the tray counts it: every

@@ -421,7 +421,7 @@
         {/if}
       </div>
     {/if}
-    <p class="section-note overlay-note">Press <KeyChips keys={[index.os === 'macos' ? 'Ctrl+Option+/' : index.os === 'windows' ? 'Ctrl+Alt+/' : 'Super+/']} os={index.os} /> in any app to see its shortcuts. Change the overlay shortcut in Settings.</p>
+    <p class="section-note overlay-note">Press <KeyChips keys={[index.os === 'macos' ? 'Command+/' : index.os === 'windows' ? 'Win+/' : 'Super+/']} os={index.os} /> in any app to see its shortcuts. Change the overlay shortcut in Settings.</p>
   {/if}
 </div>
 

@@ -11,6 +11,14 @@ use std::sync::Arc;
 
 pub fn document(link_enabled: bool, prefs: &Preferences) -> ManifestDocument {
     let mut doc: ManifestDocument = link::manifest(link_enabled).into();
+    if prefs.shortcuts_enabled && !prefs.shortcut.trim().is_empty() {
+        let accelerator = arcade_link::accelerator::normalize(&prefs.shortcut)
+            .unwrap_or_else(|_| prefs.shortcut.clone());
+        doc.manifest.shortcuts.push(manifest::Shortcut {
+            id: "cheat-sheet".into(),
+            accelerator,
+        });
+    }
     doc.additions.tray_host = Some(TrayHostSettings {
         enabled: prefs.host_icons,
         excluded: prefs.excluded.clone(),

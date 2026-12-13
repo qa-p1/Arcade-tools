@@ -473,23 +473,41 @@ pub async fn tray_get_settings(app: AppHandle) -> Result<View> {
 pub async fn tray_set_settings(
     app: AppHandle,
     preferences: settings::Preferences,
+    force: Option<bool>,
+    take_from_app: Option<String>,
+    take_from_shortcut: Option<String>,
 ) -> Result<settings::Preferences> {
     let service = service(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let previous = service.preferences();
-        if preferences.shortcuts_enabled
+        if let (Some(owner_app), Some(owner_shortcut)) =
+            (take_from_app.as_deref(), take_from_shortcut.as_deref())
+        {
+            if owner_app != ids::TOOLS {
+                crate::shortcuts::release_owner(&app, owner_app, owner_shortcut)?;
+            }
+        }
+        let skip_conflict = force.unwrap_or(false) || take_from_app.is_some();
+        if !skip_conflict
+            && preferences.shortcuts_enabled
             && (preferences.shortcut != previous.shortcut || !previous.shortcuts_enabled)
         {
             if let Some(index) = crate::shortcuts::read_index()? {
                 arcade_tools_core::shortcut_control::validate(
                     &index,
                     ids::TOOLS,
-                    "overlay",
+                    "cheat-sheet",
                     &preferences.shortcut,
                 )?;
             }
         }
-        service.apply_preferences(preferences)
+        let shortcut_changed = preferences.shortcut != previous.shortcut
+            || preferences.shortcuts_enabled != previous.shortcuts_enabled;
+        let saved = service.apply_preferences(preferences)?;
+        if shortcut_changed {
+            service.request_index_refresh();
+        }
+        Ok(saved)
     })
     .await
     .map_err(|e| Error::new("worker", e.to_string()))?

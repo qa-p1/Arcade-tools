@@ -161,7 +161,7 @@
       {#if tryApps.length}
         <div class="list try-list">{#each tryApps as app (app.id)}{@const keys = shortcutOf(app)}<div class="row"><AppMark id={app.id} /><span class="row-main"><span class="row-title">{app.name}</span><span class="row-sub">{app.tagline}</span></span>{#if keys.length}<KeyChips keys={keys} os={shortcuts?.os ?? ""} />{/if}<button type="button" class="btn sm" onclick={() => run(() => launchApp(app, 'foreground'), app.name)}>Try it</button></div>{/each}</div>
       {/if}
-      {#if shortcuts}<p class="tip muted">Press <kbd class="key-chip">{shortcuts.os === 'windows' ? 'Ctrl+Alt+/' : shortcuts.os === 'macos' ? 'Ctrl+Option+/' : 'Super+/'}</kbd> in any app to see its shortcuts.</p>{/if}
+      {#if shortcuts}<p class="tip muted">Press <kbd class="key-chip">{shortcuts.os === 'windows' ? 'Win+/' : shortcuts.os === 'macos' ? '⌘/' : 'Super+/'}</kbd> in any app to see its shortcuts.</p>{/if}
       <div class="btn-group"><button type="button" class="btn primary" onclick={onComplete}>Go to Home</button><button type="button" class="btn ghost" onclick={() => onSelectTab('learn')}>Read the guide</button><button type="button" class="btn ghost" onclick={() => step = 'choose'}>Choose more apps</button></div>
     </div>
   {/if}

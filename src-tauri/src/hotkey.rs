@@ -97,6 +97,9 @@ enum Configuration {
 static WORKER: std::sync::OnceLock<std::sync::mpsc::Sender<Configuration>> =
     std::sync::OnceLock::new();
 
+#[cfg(windows)]
+static CONFIG_LOCK: Mutex<()> = Mutex::new(());
+
 pub fn configure(app: &AppHandle, prefs: &crate::tray::settings::Preferences) {
     #[cfg(target_os = "linux")]
     {
@@ -118,7 +121,15 @@ pub fn configure(app: &AppHandle, prefs: &crate::tray::settings::Preferences) {
         });
         let _ = worker.send(Configuration::Apply(app.clone(), Box::new(prefs.clone())));
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(windows)]
+    {
+        // Windows registration owns its own message-pumping thread, so applying
+        // synchronously here guarantees a change in Settings takes effect before
+        // the command returns and status() reflects it immediately.
+        let _guard = CONFIG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        apply(app, prefs);
+    }
+    #[cfg(target_os = "macos")]
     {
         let app = app.clone();
         let handle = app.clone();
@@ -142,7 +153,7 @@ fn apply(handle: &AppHandle, prefs: &crate::tray::settings::Preferences) {
             crate::desktop::publish_event(
                 &pressed,
                 arcade_tools_core::suite::SHORTCUT_USED,
-                serde_json::json!({"text": "shortcuts"}),
+                serde_json::json!({"text": "cheat-sheet"}),
             );
         })
         .map(|registered| {
@@ -163,7 +174,7 @@ fn apply(handle: &AppHandle, prefs: &crate::tray::settings::Preferences) {
     let _ = handle.emit("overlay-shortcut-changed", ());
 }
 
-/// Called on the main thread when the Tools native event loop exits.
+/// Called when the Tools native event loop exits.
 pub fn stop() {
     #[cfg(target_os = "linux")]
     if let Some(worker) = WORKER.get() {
@@ -171,6 +182,11 @@ pub fn stop() {
         let _ = worker.send(Configuration::Stop(done));
         let _ = finished.recv_timeout(std::time::Duration::from_secs(4));
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(windows)]
+    {
+        let _guard = CONFIG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _ = registration::unregister();
+    }
+    #[cfg(target_os = "macos")]
     let _ = registration::unregister();
 }
