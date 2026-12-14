@@ -9,6 +9,7 @@
   import CrashReport from '../components/CrashReport.svelte';
   import type { ShellTab } from '../lib/tabs.svelte';
   import Icon from '../components/Icon.svelte';
+  import { currentMinor } from '../lib/controller';
 
   type Props = {
     active: boolean;
@@ -24,6 +25,13 @@
   };
   let { active, apps, updates, shortcuts, busy, onOpen, onCheckNow, onSelectTab, onFix, run }: Props = $props();
   let issues = $state<HealthIssue[]>([]);
+  // Both cards show rarely (after an update; once on macOS), so they load only then and stay out of the shell.
+  let WhatsNewView = $state<typeof import('../components/WhatsNew.svelte').default | null>(null);
+  let MacOfferView = $state<typeof import('../components/MacShortcutsOffer.svelte').default | null>(null);
+  $effect(() => {
+    if (!WhatsNewView && ui.onboardingComplete && ui.whatsNewSeen !== currentMinor()) void import('../components/WhatsNew.svelte').then((module) => WhatsNewView = module.default);
+    if (!MacOfferView && active && shortcuts?.os === 'macos' && !ui.macOffered) void import('../components/MacShortcutsOffer.svelte').then((module) => MacOfferView = module.default);
+  });
   // Home shows what each app does and how to reach it. Whether a process runs is plumbing: it lives in the app's
   // details and the tray, and Home speaks up only when something is broken (plan move 3).
   const installed = $derived(apps.filter((app) => app.installed));
@@ -32,7 +40,7 @@
   let showIssues = $state(false);
   const appName = (id: string) => apps.find((app) => app.id === id)?.name ?? (id === 'arcade.tools' ? 'Arcade Tools' : id);
   /** The app's own global shortcut (the first one it registers), shown on its tile. */
-  const shortcutFor = (id: string) => shortcuts?.arcade.find((shortcut) => shortcut.app === id) ?? null;
+  const shortcutFor = (id: string) => shortcuts?.arcade.find((shortcut) => shortcut.app === id && shortcut.keys.length > 0) ?? null;
   /** Installed by Tools, but its program is gone: the one thing a tile itself offers to fix. */
   const broken = (app: AppView) => app.managed && !app.healthy;
   const fixLabels: Record<HealthIssue['fixAction'], string> = {
@@ -95,6 +103,9 @@
       <button type="button" class="btn" disabled={busy} onclick={() => run(onCheckNow)}><Icon name="refresh" size={14} />Check for updates</button>
     </div>
   </header>
+
+  {#if WhatsNewView}<WhatsNewView {onSelectTab} {run} />{/if}
+  {#if MacOfferView}<MacOfferView {active} os={shortcuts?.os ?? ''} {run} />{/if}
 
   {#if updatesAvailable.length}
     <div class="notice ok" role="status">

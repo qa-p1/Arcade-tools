@@ -163,7 +163,16 @@ fn stop_active_recording() {
 #[tauri::command]
 pub fn start_shortcut_recording(app: tauri::AppHandle) -> bool {
     stop_active_recording();
-    let Some(recording) = hotkeys::record() else {
+    // The previous recording's hook may still be letting go: retry briefly.
+    let mut recording = None;
+    for _ in 0..20 {
+        recording = hotkeys::record();
+        if recording.is_some() || !cfg!(windows) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let Some(recording) = recording else {
         return false;
     };
     let generation = RECORDING_GEN.load(Ordering::SeqCst);

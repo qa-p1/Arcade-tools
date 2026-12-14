@@ -202,6 +202,14 @@ fn show(app: &AppHandle, state: &Desktop) {
                 Ok(paths) => builder.data_directory(paths.webview()),
                 Err(_) => builder,
             };
+            // Windows 11: a transparent webview lets Mica show behind the sidebar; the page keeps its opaque
+            // background until `window_material` answers, so nothing shows through before then.
+            #[cfg(windows)]
+            let builder = if suite_commands::windows_11() {
+                builder.transparent(true)
+            } else {
+                builder
+            };
             builder.build().ok().inspect(|window| {
                 #[cfg(target_os = "linux")]
                 if let Err(error) = release_webview_ipc_on_destroy(window) {

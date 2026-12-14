@@ -5,6 +5,8 @@
   import { onDestroy } from 'svelte';
   import Icon from '../components/Icon.svelte';
   import { asFailure } from '../lib/controller';
+  import ShortcutTour from '../components/ShortcutTour.svelte';
+  import { ui } from '../lib/state.svelte';
 
   type Props = { active: boolean; target: { id: string; serial: number }; run: (action: () => Promise<void>, label?: string) => void };
   let { active, target, run }: Props = $props();
@@ -163,6 +165,7 @@
         <p class="sub">Guides for every Arcade app, readable offline.</p>
       </div>
     </header>
+    <div class="learn-tour"><ShortcutTour {active} apps={ui.apps} shortcuts={ui.shortcutsIndex} {run} /></div>
 
     <form class="search-form" role="search" onsubmit={(event) => { event.preventDefault(); void searchDocs(); }}>
       <label class="search-field">
@@ -229,6 +232,7 @@
 </div>
 
 <style>
+  .learn-tour { margin-bottom: 16px; }
   .back-button { margin: -6px 0 14px -8px; }
   .reader-head { margin-bottom: 16px; }
   .reader-head + .notice, .notice + .reader-body, .reader-head + .reader-body { margin-top: 0; }

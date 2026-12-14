@@ -1,7 +1,7 @@
 // Load the built Tools UI (dist/) in Chromium against mock.js.
 // Usage: npm run build && node scripts/ui-checks/harness.mjs dist scripts/ui-checks/races.mjs
 import { createRequire } from 'node:module';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -14,11 +14,12 @@ const [dist, scenarioPath] = process.argv.slice(2);
 const here = fileURLToPath(new URL('.', import.meta.url));
 const mock = readFileSync(join(here, 'mock.js'), 'utf8')
   .replace('__CATALOG__', readFileSync(join(here, '../../resources/catalog-snapshot/catalog.json'), 'utf8'))
-  .replace('__ENGINES__', readFileSync(join(here, '../../resources/catalog-snapshot/engines.json'), 'utf8'));
+  .replace('__ENGINES__', readFileSync(join(here, '../../resources/catalog-snapshot/engines.json'), 'utf8'))
+  .replace('__TOOLS_MINOR__', JSON.stringify(JSON.parse(readFileSync(join(here, '../../package.json'), 'utf8')).version.split('.').slice(0, 2).join('.')));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2' };
 const server = createServer((req, res) => {
   let file = join(resolve(dist), decodeURIComponent(new URL(req.url, 'http://x').pathname));
-  if (!existsSync(file) || file.endsWith('/')) file = join(resolve(dist), 'index.html');
+  if (!existsSync(file) || statSync(file).isDirectory()) file = join(resolve(dist), 'index.html');
   res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
   res.end(readFileSync(file));
 }).listen(0);

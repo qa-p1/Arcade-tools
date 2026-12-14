@@ -56,6 +56,16 @@
     ui.theme = theme;
     document.documentElement.dataset.theme = theme;
     void attempt(() => api.setTheme(theme));
+    applyMaterial();
+  }
+
+  /** Windows 11 draws Mica behind the sidebar, in Tools' own light or dark; elsewhere the window stays opaque. */
+  function applyMaterial(): void {
+    const dark = ui.theme === 'system' ? window.matchMedia('(prefers-color-scheme: dark)').matches : ui.theme === 'dark';
+    void api.windowMaterial(dark).then((material) => {
+      if (material === 'mica') document.documentElement.dataset.material = material;
+      else delete document.documentElement.dataset.material;
+    }).catch(() => undefined);
   }
 
   function selectTab(tab: ShellTab): void {
@@ -185,6 +195,7 @@
         if (disposed) handlers.forEach((stop) => stop());
         else unlisten = handlers;
         await initialize();
+        applyMaterial();
         initialized = true;
         await tick();
         windowReady();

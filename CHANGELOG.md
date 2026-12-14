@@ -5,6 +5,30 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Shortcut tour.** Setup ends with each new app's shortcut, one at a time: press it from any app and Tools
+  confirms it worked (it listens for the app's own `shortcut.used`), or use **Try it** and **It worked** where it
+  can't hear the app. Skip and End tour are always there; the tour resumes from **Learn** and can be taken again.
+- **What's new** on Home, once after an update to a new minor release; a new install starts with it read.
+- **Print sheet** on Shortcuts: every shortcut as one plain page, printed or saved as a PDF.
+- **Mica on Windows 11** behind the sidebar, in Tools' own light or dark theme; the content stays opaque. Older
+  Windows, macOS and Linux keep the opaque window.
+- **macOS: one shortcut family.** Home offers to move every Arcade app's shortcut to Option+Command once, with
+  Revert; new installs start there.
+
+### Fixed
+
+- **Windows: global shortcuts fire again**, the recorder hears every chord (Win combinations, chords other programs
+  hold) through Link 1.4's hook, and a clash with another Arcade app offers **Take it from** that app.
+- The recorder no longer misses a recording started right after the previous one ended.
+- An app's shortcut that was cleared (or taken by another app) stays in Shortcuts as **No shortcut**, so it can be
+  given keys again from Tools.
+- Shortcut keys show as printed: **/** rather than "Slash", arrows as ↑ ↓ ← →.
+- The "see its shortcuts" hint on Shortcuts and at the end of setup shows the cheat-sheet shortcut you chose, not
+  the default.
+- Linux: a closed window gives back its memory after 8 s, inside the post-close memory budget.
+
 ## [1.3.0] - 2026-12-11
 
 ### Added

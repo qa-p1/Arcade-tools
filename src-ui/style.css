@@ -46,3 +46,19 @@ dialog::backdrop { animation: arcade-fade var(--motion-enter) var(--motion-ease-
   dialog[open], dialog::backdrop, .toast, .overlay, .menu, [role="menu"] { animation: none; }
   .btn:active:not(:disabled) { transform: none; }
 }
+
+/* Windows 11: Mica behind the sidebar (suite_commands::window_material). The content keeps its opaque page, so
+   text contrast is unchanged; other platforms never set the attribute and stay opaque (STANDARD §7). */
+html[data-material="mica"], html[data-material="mica"] body { background: transparent; }
+html[data-material="mica"] .sidebar { background: transparent; }
+html[data-material="mica"] .shell-main { background: var(--bg); }
+
+/* The printable shortcut sheet: Shortcuts › Print prints the page as a plain sheet.
+   The page prints in the light theme (Shortcuts switches to it for the print). */
+@media print {
+  html, body, .shell-main { background: var(--panel) !important; }
+  .sidebar, .page-actions, .btn, .notice, .search-form, .search-field, .section-note, [role="search"], input, select { display: none !important; }
+  .app-shell { display: block; min-height: 0; }
+  .page-main { width: auto; padding: 0; }
+  .card, .row { break-inside: avoid; box-shadow: none; }
+}

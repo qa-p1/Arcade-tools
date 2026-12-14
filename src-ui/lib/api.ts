@@ -132,7 +132,16 @@ interface Preferences {
   notificationsEnabled: boolean;
   theme: 'system' | 'light' | 'dark';
   onboardingComplete: boolean;
+  /** The minor release ("1.3") whose What's new card was read; absent before any was. */
+  whatsNewSeen?: string;
+  /** How far the shortcut tour got (resumable from Learn). */
+  tour?: { finished: boolean; done?: string[] };
+  /** The macOS Option+Command offer: answered, and what Revert puts back. */
+  macShortcuts?: { offered: boolean; previous?: Record<string, string> };
 }
+/** One app's change in the macOS Option+Command set. */
+export interface FamilyChange { app: string; name: string; shortcut: string; title: string; from: string; to: string }
+export interface FamilyResult { applied: number; failed: string[] }
 export interface Dashboard {
   apps: { id: string; pid: number | null; memoryBytes: number | null; cpuPercent: number | null; uptimeSeconds: number | null; tray: string | null; linkEnabled: boolean; reachable: boolean }[];
   totalMemoryBytes: number;
@@ -365,6 +374,19 @@ export const api = {
       takeFromShortcut: options?.takeFromShortcut ?? null,
     }),
   shortcutsIndex: () => invoke<ShortcutsIndex | null>('shortcuts_index'),
+  /** The tour listens for the app's own `shortcut.used`; `live: false` means Try it and "It worked" instead. */
+  tourWatch: (id: string, shortcut: string) => invoke<{ live: boolean }>('tour_watch', { id, shortcut }),
+  tourStop: () => invoke<void>('tour_stop'),
+  setTour: (done: string[], finished: boolean) => invoke<void>('set_tour', { done, finished }),
+  whatsNewSeen: () => invoke<void>('whats_new_seen'),
+  macShortcutPlan: () => invoke<FamilyChange[]>('mac_shortcut_plan'),
+  applyMacShortcuts: () => invoke<FamilyResult>('apply_mac_shortcuts'),
+  revertMacShortcuts: () => invoke<FamilyResult>('revert_mac_shortcuts'),
+  declineMacShortcuts: () => invoke<void>('decline_mac_shortcuts'),
+  /** The system print dialog for the window (the shortcut sheet; Save as PDF is in it). */
+  printPage: () => invoke<void>('print_page'),
+  /** The system material behind the window ("mica", "vibrancy") or null for the opaque window. */
+  windowMaterial: (dark: boolean | null) => invoke<string | null>('window_material', { dark }),
   rebuildShortcutIndex: () => invoke<{ error: string | null }>('rebuild_shortcut_index'),
   currentShortcutApp: () => invoke<string | null>('current_shortcut_app'),
   shortcutLabels: () => invoke<Record<string, string>>('shortcut_labels'),
@@ -387,6 +409,9 @@ export const appEvents = {
   catalogChanged: (handler: () => void): Promise<UnlistenFn> => listen('catalog-changed', handler),
   updatesChanged: (handler: (state: UpdateState) => void): Promise<UnlistenFn> =>
     listen<UpdateState>('updates-changed', ({ payload }) => handler(payload)),
+  /** The app's shortcut was pressed while the tour waited for it. */
+  tourShortcut: (handler: (pressed: { app: string; shortcut: string }) => void): Promise<UnlistenFn> =>
+    listen<{ app: string; shortcut: string }>('tour-shortcut', ({ payload }) => handler(payload)),
   shortcutRecord: (handler: (event: ShortcutRecordEvent) => void): Promise<UnlistenFn> =>
     listen<ShortcutRecordEvent>('shortcut-record', ({ payload }) => handler(payload)),
 };

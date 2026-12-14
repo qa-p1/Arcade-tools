@@ -70,6 +70,12 @@ export const ui = $state({
   shortcutsIndex: null as ShortcutsIndex | null,
   shortcutLabels: {} as Record<string, string>,
   shortcutsRevision: 0,
+  /** Tools 1.3's suite pieces (What's new, the shortcut tour, the macOS offer), from preferences. */
+  onboardingComplete: false,
+  whatsNewSeen: null as string | null,
+  tour: { finished: false, done: [] as string[] },
+  macOffered: true,
+  macReverts: 0,
 });
 
 let confirmationResolver: ((result: ConfirmationResult) => void) | null = null;

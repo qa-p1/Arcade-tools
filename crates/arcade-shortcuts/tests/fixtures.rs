@@ -329,3 +329,35 @@ fn measure_owner_and_31_catalog_sheets() {
         timings[10].as_secs_f64() * 1000.0, timings[18].as_secs_f64() * 1000.0, timings[19].as_secs_f64() * 1000.0);
     assert!(timings[18] < Duration::from_millis(150));
 }
+
+#[test]
+fn a_cleared_arcade_shortcut_stays_listed_without_keys() {
+    let dir = std::env::temp_dir().join(format!("arcade-shortcuts-cleared-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("arcade.find.json"),
+        r#"{"id":"arcade.find","name":"Arcade Find","shortcuts":[{"id":"show","title":"Show or hide Find","accelerator":"","rebindable":true}]}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("arcade.look.json"),
+        r#"{"id":"arcade.look","name":"Arcade Look","shortcuts":[{"id":"preview","title":"Preview"}]}"#,
+    )
+    .unwrap();
+    let index = build_index(&BuildInputs {
+        os: Os::Linux,
+        registry_dir: Some(dir.clone()),
+        built_at: Some("2026-12-14T00:00:00Z".into()),
+        ..BuildInputs::default()
+    });
+    std::fs::remove_dir_all(&dir).ok();
+    let find: Vec<_> = index
+        .arcade
+        .iter()
+        .filter(|s| s.app == "arcade.find")
+        .collect();
+    assert_eq!(find.len(), 1);
+    assert!(find[0].keys.is_empty() && find[0].display.is_empty());
+    // No accelerator at all is not a cleared shortcut.
+    assert!(!index.arcade.iter().any(|s| s.app == "arcade.look"));
+}

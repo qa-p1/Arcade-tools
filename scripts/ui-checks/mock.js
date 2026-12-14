@@ -23,6 +23,8 @@
     preferences: {
       linkEnabled: true, channels: {}, updates: { enabled: true, autoUpdate: {} },
       notificationsEnabled: true, theme: 'light', onboardingComplete: true,
+      // This release's What's new is read, so screens show the plain Home (WhatsNew has its own check).
+      whatsNewSeen: __TOOLS_MINOR__,
     },
     updates: { schema: 1, lastCheck: null, lastSuccess: null, lastFailure: null, apps: {} },
   };
@@ -61,6 +63,13 @@
     start_shortcut_recording: () => false,
     stop_shortcut_recording: () => null,
     check_shortcut_conflict: () => null,
+    tour_watch: () => ({ live: false }),
+    tour_stop: () => null,
+    set_tour: () => null,
+    whats_new_seen: () => null,
+    mac_shortcut_plan: () => [],
+    window_material: () => null,
+    print_page: () => null,
     shortcut_labels: () => ({}),
     catalog_data: () => ({ catalog: CATALOG, engines: ENGINES }),
     tray_ui_intent: () => null,
