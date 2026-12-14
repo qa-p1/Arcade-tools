@@ -6,7 +6,7 @@
   import { onDestroy } from 'svelte';
   import Icon from './Icon.svelte';
   import { api, appEvents, type ShortcutApplyOptions, type ShortcutConflictInfo } from '../lib/api';
-  import { chordFromEvent, chordParts, needsModifier, normalizeChord } from '../lib/chords';
+  import { chordFromEvent, chordParts, isPlainKey, needsModifier, normalizeChord } from '../lib/chords';
 
   type Props = {
     value: string;
@@ -163,7 +163,7 @@
     event.preventDefault();
     event.stopPropagation();
     if (event.key === 'Escape') { stopNative(); recording = false; hint = ''; return; }
-    const plain = !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey;
+    const plain = isPlainKey(event);
     if (event.key === 'Backspace' && plain && allowEmpty) {
       stopNative();
       recording = false;

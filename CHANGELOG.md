@@ -22,6 +22,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - **Windows: global shortcuts fire again**, the recorder hears every chord (Win combinations, chords other programs
   hold) through Link 1.4's hook, and a clash with another Arcade app offers **Take it from** that app.
 - The recorder no longer misses a recording started right after the previous one ended.
+- Linux: the recorder hears **Super**. WebKitGTK reports the Super key on its own but never marks the keys pressed
+  with it, so Super+Alt+K was recorded as Alt+K; Tools now tracks the held Super key itself.
 - An app's shortcut that was cleared (or taken by another app) stays in Shortcuts as **No shortcut**, so it can be
   given keys again from Tools.
 - Shortcut keys show as printed: **/** rather than "Slash", arrows as ↑ ↓ ← →.

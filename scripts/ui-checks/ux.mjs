@@ -111,6 +111,23 @@ export default {
     const keys = await recorder.$$eval('.key-chip', (chips) => chips.map((chip) => chip.textContent).join(' '));
     assert(keys === 'Ctrl Alt S', `Ctrl+Alt+S was not applied: "${keys}"`);
   },
+  async 'Super is recorded when the engine leaves metaKey off (WebKitGTK)'(page) {
+    const row = await shortcutsPage(page, 'hyprland');
+    // WebKitGTK sends Super's own keydown ("Super", OSLeft) and then the chord's keys with metaKey false.
+    await page.evaluate(() => {
+      const send = (type, init) => document.activeElement.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init }));
+      send('keydown', { key: 'Super', code: 'OSLeft' });
+      send('keydown', { key: 'Alt', code: 'AltLeft', altKey: true });
+      send('keydown', { key: 'k', code: 'KeyK', altKey: true });
+      send('keyup', { key: 'k', code: 'KeyK', altKey: true });
+      send('keyup', { key: 'Alt', code: 'AltLeft' });
+      send('keyup', { key: 'Super', code: 'OSLeft' });
+    });
+    await sleep(200);
+    const recorder = await row.$('.shortcut-recorder');
+    const keys = await recorder.$$eval('.key-chip', (chips) => chips.map((chip) => chip.textContent).join(' '));
+    assert(keys === 'Alt Super K', `Super+Alt+K recorded as "${keys}"`);
+  },
   async 'Shortcut clash shows before applying'(page) {
     const row = await shortcutsPage(page, 'hyprland');
     await page.keyboard.press('Meta+KeyQ');
