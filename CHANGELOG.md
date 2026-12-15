@@ -5,6 +5,19 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Sounds for all Arcade apps.** Settings has one Sounds switch, Volume and Frequent sounds for the whole suite,
+  saved where every Arcade app reads it (Arcade Link 1.5, SPEC §8.8); each app can still choose its own. Tools
+  plays a short sound when an install, update or rollback you started finishes or fails, and when a new update is
+  announced (silent during Do Not Disturb). Cancelling, removing apps and checking for updates stay silent.
+- On Windows, Tools lists its sounds in the Sound control panel and removes an app's entries when the app is
+  removed.
+
+### Changed
+
+- Arcade Link pinned to the 1.5.0 sound work (`feat/sounds`); moves to the `v1.5.0` tag when it is published.
+
 ## [1.3.0] - 2026-12-15
 
 ### Added

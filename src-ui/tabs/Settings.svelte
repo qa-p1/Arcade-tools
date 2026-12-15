@@ -63,6 +63,12 @@
     ui.notificationsEnabled = enabled;
   }
 
+  // The Sounds rows load with the tab, outside the startup shell (ui-size budget).
+  let SoundRows = $state<typeof import('../components/SoundSettings.svelte').default | null>(null);
+  $effect(() => {
+    if (active && !SoundRows) void import('../components/SoundSettings.svelte').then((m) => (SoundRows = m.default));
+  });
+
   async function createDiagnostics(): Promise<void> {
     report = await api.createDiagnostics(supportApp);
   }
@@ -171,6 +177,7 @@
         <span class="row-main"><span class="row-title">Show notifications</span><span class="row-sub">When an update is ready or something needs you.</span></span>
         <input class="switch" type="checkbox" aria-label="Show notifications" checked={notificationsEnabled} disabled={busy} onchange={(event) => run(() => setNotifications(event.currentTarget.checked))} />
       </label>
+      {#if SoundRows}<SoundRows {busy} {run} />{/if}
       <div class="row">
         <div class="row-main"><div class="row-title">Set up apps again</div><div class="row-sub">Choose apps, sort out shortcuts and the tray, step by step.</div></div>
         <button type="button" class="btn sm" onclick={onOnboarding}>Set up apps again</button>

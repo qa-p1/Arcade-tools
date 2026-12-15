@@ -192,6 +192,9 @@ fn check(
     }
     let result = (|| {
         let (updates, notifications) = manager.check_updates_with(trigger, online)?;
+        if let Some(event) = arcade_tools_core::sounds::updates_event(notifications.len()) {
+            state.play(event);
+        }
         for update in notifications {
             notify(
                 app,
@@ -316,6 +319,24 @@ pub async fn preferences(app: AppHandle) -> Result<Preferences> {
 #[tauri::command]
 pub async fn set_notifications(app: AppHandle, enabled: bool) -> Result<()> {
     worker(move || desktop(&app).manager()?.set_notifications(enabled)).await
+}
+/// The Sounds setting for every Arcade app (`sound.json` beside the Link registry).
+#[tauri::command]
+pub async fn sound_settings(app: AppHandle) -> Result<arcade_tools_core::sounds::SuiteSound> {
+    worker(move || {
+        Ok(arcade_tools_core::sounds::suite(
+            &desktop(&app).manager()?.paths,
+        ))
+    })
+    .await
+}
+#[tauri::command]
+pub async fn set_sound_settings(
+    app: AppHandle,
+    value: arcade_tools_core::sounds::SuiteSound,
+) -> Result<()> {
+    worker(move || arcade_tools_core::sounds::set_suite(&desktop(&app).manager()?.paths, value))
+        .await
 }
 #[tauri::command]
 pub async fn set_theme(app: AppHandle, theme: String) -> Result<()> {
@@ -702,6 +723,15 @@ pub async fn install_catalog_bundle(
             Ok(results)
         };
         let results = install();
+        let outcome = results
+            .as_ref()
+            .map(|_| String::new())
+            .map_err(Clone::clone);
+        if let Some(event) =
+            arcade_tools_core::sounds::operation_event(Operation::Install, &outcome)
+        {
+            state.play(event);
+        }
         let restarted = manager.restore_stopped(&running, None);
         if !restarted.is_empty() {
             eprintln!(
@@ -731,6 +761,9 @@ pub async fn uninstall_all(
         let manager = state.manager()?;
         let outcome =
             manager.uninstall_all(&plan, &state.cancel, &mut |p| progress(&app, &state, p))?;
+        for removed in outcome.results.iter().filter(|r| r.removed) {
+            let _ = arcade_link::sound::unregister(&removed.app);
+        }
         if let Some(plan) = &outcome.self_uninstall {
             let file = manager.paths.state().join("self-update/uninstall.json");
             manager.paths.guard(&file)?;
