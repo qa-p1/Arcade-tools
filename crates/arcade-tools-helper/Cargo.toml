@@ -13,10 +13,10 @@ name = "arcade-helper"
 path = "src/main.rs"
 
 [dependencies]
-arcade-helper = { git = "https://github.com/qa-p1/Arcade-Link", rev = "6e845987d10c0d62e0ba1d54b65fa3f5b902476f" }
+arcade-helper = { git = "https://github.com/qa-p1/Arcade-Link", tag = "v1.5.0" }
 
 [dev-dependencies]
 # The removal test runs the real helper against Tools' own `everywhere::remove`.
 arcade-tools-core = { path = "../.." }
-arcade-link = { git = "https://github.com/qa-p1/Arcade-Link", rev = "6e845987d10c0d62e0ba1d54b65fa3f5b902476f" }
+arcade-link = { git = "https://github.com/qa-p1/Arcade-Link", tag = "v1.5.0" }
 serde_json = "1"

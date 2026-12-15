@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-15
+
 ### Added
 
 - **Sounds for all Arcade apps.** Settings has one Sounds switch, Volume and Frequent sounds for the whole suite,
