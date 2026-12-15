@@ -297,6 +297,6 @@ mod tests {
         assert_eq!(minor_version("1.3.0-rc.2").as_deref(), Some("1.3"));
         assert_eq!(minor_version("12.40.1+build").as_deref(), Some("12.40"));
         assert_eq!(minor_version("garbage"), None);
-        assert_eq!(current_minor(), "1.3");
+        assert_eq!(current_minor(), "1.4");
     }
 }
