@@ -1678,3 +1678,91 @@ fn walk(dir: &Path) -> Vec<PathBuf> {
     }
     out
 }
+
+#[test]
+fn quiet_updates_are_on_for_a_new_install_only() {
+    // A new install: no preferences, no app receipts.
+    let (_server, manager) = fixture();
+    assert!(manager.seed_first_run().unwrap());
+    let prefs = manager.preferences().unwrap();
+    assert!(prefs.updates.auto_update_default);
+    assert!(prefs.updates.auto_update_for("arcade.look"));
+    assert_eq!(
+        prefs.whats_new_seen.as_deref(),
+        Some(arcade_tools_core::suite::current_minor().as_str()),
+        "a new install never shows What's new"
+    );
+    assert!(prefs.mac_shortcuts.offered);
+    // A choice of the user's own still wins, and seeding never runs twice.
+    manager.set_auto_update("arcade.look", false).unwrap();
+    assert!(!manager
+        .preferences()
+        .unwrap()
+        .updates
+        .auto_update_for("arcade.look"));
+    assert!(!manager.seed_first_run().unwrap());
+
+    // Someone with preferences already (an update from 1.2) keeps auto-update off and sees What's new.
+    let (_server, existing) = fixture();
+    existing.complete_onboarding().unwrap();
+    assert!(!existing.seed_first_run().unwrap());
+    let prefs = existing.preferences().unwrap();
+    assert!(!prefs.updates.auto_update_for("arcade.look"));
+    assert_eq!(prefs.whats_new_seen, None);
+    assert!(!prefs.mac_shortcuts.offered);
+
+    // Someone with an app installed but no preferences file is not new either.
+    let (server, with_app) = fixture();
+    installed(&server, &with_app, "arcade.look");
+    let _ = fs::remove_file(with_app.paths.state().join("preferences.json"));
+    assert!(!with_app.seed_first_run().unwrap());
+    assert!(!with_app
+        .preferences()
+        .unwrap()
+        .updates
+        .auto_update_for("arcade.look"));
+}
+
+#[test]
+fn tour_whats_new_and_mac_offer_are_kept_and_validated() {
+    let (_server, manager) = fixture();
+    manager
+        .set_tour(
+            vec![
+                "arcade.find".into(),
+                "arcade.box".into(),
+                "arcade.find".into(),
+            ],
+            false,
+        )
+        .unwrap();
+    manager.set_whats_new_seen("1.3").unwrap();
+    assert!(manager.set_whats_new_seen("1.3.0").is_err());
+    assert!(manager.set_tour(vec!["../etc".into()], true).is_err());
+    manager
+        .set_mac_shortcuts(std::collections::BTreeMap::from([(
+            "arcade.find/show".to_owned(),
+            "Ctrl+Alt+F".to_owned(),
+        )]))
+        .unwrap();
+    assert!(manager
+        .set_mac_shortcuts(std::collections::BTreeMap::from([(
+            "arcade.find".to_owned(),
+            "Ctrl+Alt+F".to_owned(),
+        )]))
+        .is_err());
+    let prefs = manager.preferences().unwrap();
+    assert_eq!(prefs.tour.done, ["arcade.box", "arcade.find"]);
+    assert!(!prefs.tour.finished);
+    assert_eq!(prefs.whats_new_seen.as_deref(), Some("1.3"));
+    assert!(prefs.mac_shortcuts.offered);
+    assert_eq!(
+        prefs.mac_shortcuts.previous["arcade.find/show"],
+        "Ctrl+Alt+F"
+    );
+    // An older Tools that reads this file keeps the new fields (they land in its `extra`).
+    let text = fs::read_to_string(manager.paths.state().join("preferences.json")).unwrap();
+    let raw: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(raw["tour"]["done"], json!(["arcade.box", "arcade.find"]));
+    assert_eq!(raw["whatsNewSeen"], "1.3");
+}

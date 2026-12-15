@@ -17,3 +17,48 @@
 .channel-badge { margin-left: var(--sp-6, 6px); vertical-align: middle; }
 
 .brand-icon { display: flex; flex: none; }
+
+/* Motion spec v2, shared by every Arcade app so the suite moves as one product.
+   Enter 160 ms ease-out from scale 0.97 and opacity 0; exit is instant; menus
+   pop from 0.96 at their trigger; a pointer press settles at 0.97 in 120 ms;
+   hover fades in 80 ms. Keyboard-driven changes (selection, filtering) are not
+   animated, and nothing here delays the first frame: content is present and
+   accepts input at once, the motion only draws on top. The kit's reduced-motion
+   rule sets every duration to ~0. */
+:root {
+  --motion-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --motion-enter: 160ms;
+  --motion-pop: 140ms;
+  --motion-press: 120ms;
+  --motion-hover: 80ms;
+}
+@keyframes arcade-enter { from { opacity: 0; transform: scale(0.97); } }
+@keyframes arcade-pop { from { opacity: 0; transform: scale(0.96); } }
+dialog[open], .toast, .overlay { animation: arcade-enter var(--motion-enter) var(--motion-ease-out); }
+dialog::backdrop { animation: arcade-fade var(--motion-enter) var(--motion-ease-out); }
+@keyframes arcade-fade { from { opacity: 0; } }
+.menu, [role="menu"] { transform-origin: top left; animation: arcade-pop var(--motion-pop) var(--motion-ease-out); }
+.btn { transition: background var(--motion-hover) ease-out, color var(--motion-hover) ease-out, border-color var(--motion-hover) ease-out, transform var(--motion-press) var(--motion-ease-out); }
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.card.clickable, .home-tile { transition: border-color var(--motion-hover) ease-out, box-shadow var(--motion-hover) ease-out; }
+.home-tile:hover { box-shadow: var(--shadow); }
+@media (prefers-reduced-motion: reduce) {
+  dialog[open], dialog::backdrop, .toast, .overlay, .menu, [role="menu"] { animation: none; }
+  .btn:active:not(:disabled) { transform: none; }
+}
+
+/* Windows 11: Mica behind the sidebar (suite_commands::window_material). The content keeps its opaque page, so
+   text contrast is unchanged; other platforms never set the attribute and stay opaque (STANDARD §7). */
+html[data-material="mica"], html[data-material="mica"] body { background: transparent; }
+html[data-material="mica"] .sidebar { background: transparent; }
+html[data-material="mica"] .shell-main { background: var(--bg); }
+
+/* The printable shortcut sheet: Shortcuts › Print prints the page as a plain sheet.
+   The page prints in the light theme (Shortcuts switches to it for the print). */
+@media print {
+  html, body, .shell-main { background: var(--panel) !important; }
+  .sidebar, .page-actions, .btn, .notice, .search-form, .search-field, .section-note, [role="search"], input, select { display: none !important; }
+  .app-shell { display: block; min-height: 0; }
+  .page-main { width: auto; padding: 0; }
+  .card, .row { break-inside: avoid; box-shadow: none; }
+}

@@ -2,6 +2,7 @@
 // key press, compared, checked and shown with platform names (STANDARD §5.1).
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const isWindows = typeof navigator !== 'undefined' && /Win/.test(navigator.platform || navigator.userAgent);
 
 const MODIFIERS = ['Ctrl', 'Alt', 'Shift', 'Super'] as const;
 const MAC_SYMBOLS: Record<string, string> = { Ctrl: '⌃', Alt: '⌥', Option: '⌥', Shift: '⇧', Super: '⌘', Cmd: '⌘' };
@@ -15,11 +16,33 @@ const ALIASES: Record<string, string> = {
   ...Object.fromEntries(Object.entries(KEY_SYMBOLS).map(([name, symbol]) => [symbol, name.toLowerCase()])),
 };
 
+/** The Super (Windows, Command) key itself, as each engine names it: WebKitGTK says "Super" with code "OSLeft". */
+function isSuperKey(event: KeyboardEvent): boolean {
+  return ['Meta', 'OS', 'Super', 'Hyper'].includes(event.key) || /^(Meta|OS)(Left|Right)$/.test(event.code);
+}
+
+// WebKitGTK (Tools on Linux) sends Super's own keydown but never sets metaKey on the keys pressed with it, so
+// Super+Alt+K would record as Alt+K. Track the key ourselves; a lost keyup (the desktop took Super+L) clears on blur.
+let superHeld = false;
+if (typeof window !== 'undefined') {
+  const track = (event: KeyboardEvent) => {
+    if (isSuperKey(event)) superHeld = event.type === 'keydown';
+  };
+  window.addEventListener('keydown', track, true);
+  window.addEventListener('keyup', track, true);
+  window.addEventListener('blur', () => { superHeld = false; });
+}
+
+/** True when no modifier is down, Super included (see above). */
+export function isPlainKey(event: KeyboardEvent): boolean {
+  return !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey && !superHeld;
+}
+
 /** The chord a key press makes, or null while only modifiers are down. */
 export function chordFromEvent(event: KeyboardEvent): string | null {
-  if (['Control', 'Alt', 'Shift', 'Meta', 'OS', 'AltGraph'].includes(event.key)) return null;
+  if (['Control', 'Alt', 'Shift', 'AltGraph'].includes(event.key) || isSuperKey(event)) return null;
   const key = event.code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Arrow/, '') || event.key;
-  const held = [event.ctrlKey, event.altKey, event.shiftKey, event.metaKey];
+  const held = [event.ctrlKey, event.altKey, event.shiftKey, event.metaKey || superHeld];
   return [...MODIFIERS.filter((_, i) => held[i]), key].join('+');
 }
 
@@ -38,14 +61,15 @@ export function normalizeChord(chord: string): string {
 export function needsModifier(chord: string): boolean {
   const parts = normalizeChord(chord).split('+');
   const key = parts.at(-1) ?? '';
-  if (!chord.trim() || /^(f([1-9]|1[0-9]|2[0-4])|print|printscreen|audio.*|media.*|volume.*)$/.test(key)) return false;
+  if (!chord.trim() || /^(f([1-9]|1[0-9]|2[0-4])|print|printscreen|pause|scrolllock|insert|menu|micmute|audio.*|media.*|volume.*)$/.test(key)) return false;
   return !parts.slice(0, -1).some((part) => part === 'ctrl' || part === 'alt' || part === 'super');
 }
 
-/** The keys of a chord as the platform names them: "Ctrl Alt S", "⌃ ⌥ S". */
-export function chordParts(chord: string, mac = isMac): string[] {
+/** The keys of a chord as the platform names them: "Ctrl Alt S", "⌃ ⌥ S", "Win /". */
+export function chordParts(chord: string, mac = isMac, win = isWindows): string[] {
   return chord.split(/\s*\+\s*(?=.)/).filter(Boolean).map((part) => {
     if (mac && MAC_SYMBOLS[part]) return MAC_SYMBOLS[part];
+    if (win && (part === 'Super' || part === 'Meta' || part === 'Logo')) return 'Win';
     return KEY_SYMBOLS[part] ?? part;
   });
 }

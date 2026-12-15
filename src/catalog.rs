@@ -42,6 +42,10 @@ pub struct CatalogApp {
     /// Withdrawn releases: never offered; an installed one gets a rollback notice.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub bad: Vec<BadRelease>,
+    /// How an app this Tools build doesn't know installs (docs/dev/new-app.md).
+    /// Ignored for the compiled apps; dropped when invalid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub install: Option<crate::apps::InstallContract>,
     #[serde(skip)]
     pub install_reason: Option<String>,
 }
@@ -79,10 +83,11 @@ impl CatalogApp {
         .unwrap_or_default()
         .to_string()
     }
-    /// Pure calculation, safe on any thread. Unknown apps can be displayed but
-    /// require a compiled install contract before the manager can modify them.
+    /// Pure calculation, safe on any thread. Unknown apps can be displayed, and
+    /// the manager modifies them only through a valid catalog install contract.
     pub fn supported_install(&self) -> bool {
-        crate::apps::APPS.contains(&self.id.as_str()) || self.id == "arcade.tools"
+        crate::apps::compiled(&self.id)
+            || (self.install.is_some() && crate::apps::catalog_contract(&self.id).is_some())
     }
 }
 
@@ -130,6 +135,7 @@ impl Catalog {
         let version = parse_version(tools_version)?;
         let mut ids = HashSet::new();
         let mut accepted = Vec::new();
+        let mut contracts = Vec::new();
         for mut app in catalog.apps {
             if let Err(error) = allowed_repo(&app.repo) {
                 let warning = format!("Dropped catalog entry {}: {}", app.id, error.message);
@@ -152,6 +158,19 @@ impl Catalog {
             }
             relative_path(&app.icon)?;
             relative_path(&app.docs)?;
+            if crate::apps::compiled(&app.id) {
+                // The compiled contract stays authoritative for these apps.
+                app.install = None;
+            } else if app.install.is_some() {
+                match crate::apps::AppContract::from_catalog(&app) {
+                    Ok(contract) => contracts.push(contract),
+                    Err(error) => {
+                        eprintln!("{}", error.message);
+                        catalog.warnings.push(error.message);
+                        app.install = None;
+                    }
+                }
+            }
             app.tagline = app.display_tagline();
             if version
                 .cmp_precedence(&parse_version(&app.min_tools)?)
@@ -177,6 +196,8 @@ impl Catalog {
                 _ => return Err(Error::new("catalog", "Invalid bundle app selector.")),
             }
         }
+        // Only a catalog that parsed completely teaches Tools new apps.
+        crate::apps::register(contracts);
         Ok(catalog)
     }
     /// Parse the compiled snapshot in memory, safe on any thread.
@@ -211,6 +232,7 @@ impl Catalog {
             resident: true,
             homepage: format!("https://github.com/{}", self.tools.repo),
             bad: self.tools.bad.clone(),
+            install: None,
             install_reason: parse_version(env!("CARGO_PKG_VERSION"))
                 .ok()
                 .zip(parse_version(&self.tools.min_tools).ok())
@@ -411,11 +433,15 @@ impl<S: HttpSource> CatalogClient<S> {
                 },
             )
             .expect("validated built-in catalog");
+        // A saved copy older than this build's snapshot would hide apps the
+        // snapshot already knows (Arcade Control after updating Tools), so the
+        // newer of the two wins.
+        let (result, used) = match prefer_snapshot(&result.0) {
+            Some(snapshot) => ((snapshot, result.1), Some(SNAPSHOT.as_bytes().to_vec())),
+            None => (result, used.into_inner()),
+        };
         // The last text parsed is the one returned (fresh, cached or the built-in snapshot).
-        if let Some(text) = used
-            .into_inner()
-            .and_then(|bytes| String::from_utf8(bytes).ok())
-        {
+        if let Some(text) = used.and_then(|bytes| String::from_utf8(bytes).ok()) {
             if let Err(error) = crate::everywhere::share_catalog(&self.paths, &text) {
                 eprintln!("Shared catalog copy: {error}");
             }
@@ -479,6 +505,14 @@ impl<S: HttpSource> CatalogClient<S> {
     }
 }
 
+/// The built-in snapshot, when its `updated` date is later than `loaded`'s:
+/// a copy saved by an older Tools must not hide apps this build already
+/// knows. The catalog bumps `updated` with every change, so the date decides;
+/// on the same date the loaded copy (fresh or saved) stands. Pure.
+pub(crate) fn prefer_snapshot(loaded: &Catalog) -> Option<Catalog> {
+    let snapshot = Catalog::snapshot();
+    (snapshot.updated.as_str() > loaded.updated.as_str()).then_some(snapshot)
+}
 pub(crate) fn check_schema(bytes: &[u8]) -> Result<()> {
     if bytes.len() as u64 > MAX_DOCUMENT {
         return Err(Error::new("too_large", "Catalog metadata exceeds 1 MiB."));
@@ -550,4 +584,31 @@ pub fn read_bounded(path: &Path, limit: u64) -> Result<Vec<u8>> {
         ));
     }
     Ok(bytes)
+}
+
+#[cfg(test)]
+mod freshness_tests {
+    use super::*;
+
+    fn snapshot_with(updated: &str, drop: &[&str]) -> Catalog {
+        let mut catalog = Catalog::snapshot();
+        catalog.updated = updated.into();
+        catalog.apps.retain(|app| !drop.contains(&app.id.as_str()));
+        catalog
+    }
+
+    #[test]
+    fn an_older_saved_catalog_gives_way_to_the_snapshot() {
+        let snapshot = Catalog::snapshot();
+        // Saved by an older Tools before Control was listed.
+        let old = snapshot_with("2026-11-01", &["arcade.control"]);
+        assert!(prefer_snapshot(&old).is_some());
+        // The same date stands, even with fewer apps (one may have been withdrawn).
+        let same_day = snapshot_with(&snapshot.updated, &["arcade.control"]);
+        assert!(prefer_snapshot(&same_day).is_none());
+        // A newer catalog always wins, cached or fresh.
+        let newer = snapshot_with("2099-01-01", &["arcade.control"]);
+        assert!(prefer_snapshot(&newer).is_none());
+        assert!(prefer_snapshot(&snapshot).is_none());
+    }
 }

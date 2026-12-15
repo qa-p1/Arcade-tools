@@ -169,6 +169,10 @@ impl Service {
         self.prefs.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
+    /// Rebuild the menu, as after the catalog changed (a new app's entry).
+    pub fn refresh_menu(&self) {
+        let _ = self.tx.send(Event::Refresh);
+    }
     pub fn request_index_refresh(&self) {
         (self.on_registry)();
     }
@@ -236,7 +240,7 @@ impl Service {
         for app in registry
             .apps()
             .iter()
-            .filter(|a| ids::APPS.contains(&a.id.as_str()))
+            .filter(|a| arcade_tools_core::apps::is_app(&a.id))
         {
             let mut state = PeerState::default();
             #[cfg(not(windows))]
@@ -372,7 +376,8 @@ impl Service {
             Action::StartAll => {
                 let registry = self.registry.snapshot();
                 for app in registry.apps().iter().filter(|a| {
-                    ids::APPS.contains(&a.id.as_str()) && !model::ON_DEMAND.contains(&a.id.as_str())
+                    arcade_tools_core::apps::is_app(&a.id)
+                        && !arcade_tools_core::apps::on_demand(&a.id)
                 }) {
                     // Start all keeps already-running apps in their current mode.
                     if Client::connect_with(
@@ -443,12 +448,12 @@ pub async fn tray_get_settings(app: AppHandle) -> Result<View> {
     tauri::async_runtime::spawn_blocking(move || {
         let preferences = service.preferences();
         let registry = service.registry.snapshot();
-        let apps = ids::APPS
+        let apps = arcade_tools_core::apps::all()
             .iter()
             .filter(|id| registry.get(id).is_some())
             .map(|id| AppPreference {
-                id: (*id).into(),
-                name: arcade_link::manifest::app_name(id).into(),
+                id: id.clone(),
+                name: arcade_tools_core::apps::app_name(id).into(),
                 excluded: preferences.excluded.iter().any(|e| e == id),
             })
             .collect();
@@ -468,23 +473,41 @@ pub async fn tray_get_settings(app: AppHandle) -> Result<View> {
 pub async fn tray_set_settings(
     app: AppHandle,
     preferences: settings::Preferences,
+    force: Option<bool>,
+    take_from_app: Option<String>,
+    take_from_shortcut: Option<String>,
 ) -> Result<settings::Preferences> {
     let service = service(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let previous = service.preferences();
-        if preferences.shortcuts_enabled
+        if let (Some(owner_app), Some(owner_shortcut)) =
+            (take_from_app.as_deref(), take_from_shortcut.as_deref())
+        {
+            if owner_app != ids::TOOLS {
+                crate::shortcuts::release_owner(&app, owner_app, owner_shortcut)?;
+            }
+        }
+        let skip_conflict = force.unwrap_or(false) || take_from_app.is_some();
+        if !skip_conflict
+            && preferences.shortcuts_enabled
             && (preferences.shortcut != previous.shortcut || !previous.shortcuts_enabled)
         {
             if let Some(index) = crate::shortcuts::read_index()? {
                 arcade_tools_core::shortcut_control::validate(
                     &index,
                     ids::TOOLS,
-                    "overlay",
+                    "cheat-sheet",
                     &preferences.shortcut,
                 )?;
             }
         }
-        service.apply_preferences(preferences)
+        let shortcut_changed = preferences.shortcut != previous.shortcut
+            || preferences.shortcuts_enabled != previous.shortcuts_enabled;
+        let saved = service.apply_preferences(preferences)?;
+        if shortcut_changed {
+            service.request_index_refresh();
+        }
+        Ok(saved)
     })
     .await
     .map_err(|e| Error::new("worker", e.to_string()))?

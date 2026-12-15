@@ -373,6 +373,28 @@ pub fn normalize(text: &str) -> Option<String> {
     (!chords.is_empty()).then(|| chords.join(" "))
 }
 
+/// The key as it is printed on the keyboard: "/" for Slash, "↑" for Up.
+fn printed(key: &str) -> &str {
+    match key {
+        "Slash" => "/",
+        "Backslash" => "\\",
+        "Minus" => "-",
+        "Equal" => "=",
+        "Comma" => ",",
+        "Period" => ".",
+        "Semicolon" => ";",
+        "Quote" => "'",
+        "Backquote" => "`",
+        "BracketLeft" => "[",
+        "BracketRight" => "]",
+        "Up" => "↑",
+        "Down" => "↓",
+        "Left" => "←",
+        "Right" => "→",
+        key => key,
+    }
+}
+
 pub fn display(text: &str, os: &str) -> String {
     text.split_whitespace()
         .map(|chord| {
@@ -384,7 +406,7 @@ pub fn display(text: &str, os: &str) -> String {
                         "Alt" => "⌥",
                         "Shift" => "⇧",
                         "Super" => "⌘",
-                        key => key,
+                        key => printed(key),
                     })
                     .collect::<String>()
             } else {
@@ -394,7 +416,7 @@ pub fn display(text: &str, os: &str) -> String {
                         if os == "windows" && part == "Super" {
                             "Win"
                         } else {
-                            part
+                            printed(part)
                         }
                     })
                     .collect::<Vec<_>>()
@@ -524,6 +546,9 @@ mod tests {
         );
         assert_eq!(display("Ctrl+Alt+Shift+Super+X", "macos"), "⌃⌥⇧⌘X");
         assert_eq!(display("Super+X", "windows"), "Win+X");
+        assert_eq!(display("Ctrl+Alt+Slash", "windows"), "Ctrl+Alt+/");
+        assert_eq!(display("Super+Up", "linux"), "Super+↑");
+        assert_eq!(display("Ctrl+Alt+Slash", "macos"), "⌃⌥/");
         assert!(conflicts("Ctrl+K", "Ctrl+K Ctrl+S"));
         assert!(!conflicts("Ctrl+K", "Ctrl+KX"));
     }

@@ -35,7 +35,12 @@ pub fn create(manager: &Manager, app: &str) -> Result<Report> {
         "toolsVersion": env!("CARGO_PKG_VERSION"), "apps": manager.list(false)?,
         "health": manager.health()?});
     insert_json(manager, &mut files, "system.json", info)?;
-    for id in crate::apps::APPS.into_iter().chain(["arcade.tools"]) {
+    for id in manager
+        .app_ids()
+        .iter()
+        .map(String::as_str)
+        .chain(["arcade.tools"])
+    {
         let manifest_path = manager.paths.link.manifest(id);
         if let Ok(bytes) = read_bounded(&manifest_path, 1024 * 1024) {
             match serde_json::from_slice::<Value>(&bytes) {

@@ -319,7 +319,10 @@ pub fn build_index(inputs: &BuildInputs) -> Index {
                         &path,
                         &mut warnings,
                     );
-                    if keys.is_empty() {
+                    // A cleared shortcut (empty accelerator, SPEC 8.5) stays listed so it
+                    // can be given keys again here; one without any accelerator doesn't.
+                    let cleared = shortcut.get("accelerator").and_then(Value::as_str) == Some("");
+                    if keys.is_empty() && !cleared {
                         continue;
                     }
                     let doc = docs.get(app).and_then(|d| doc_shortcut(d, id));

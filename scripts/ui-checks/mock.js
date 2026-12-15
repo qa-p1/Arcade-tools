@@ -11,7 +11,7 @@
     const entry = CATALOG.apps.find((a) => a.id === id);
     return {
       id, name: entry.name, pitch: entry.pitch, tagline: entry.tagline ?? entry.pitch, releasesUrl: `https://github.com/${entry.repo}/releases`,
-      version: '1.0.0', managed: true, installed: true, running: false, starting: false, channel: 'stable', healthy: true,
+      version: '1.0.0', managed: true, installed: true, running: false, starting: false, onDemand: entry.resident === false, channel: 'stable', healthy: true,
       startAtLogin: false, loginSupported: true, executable: `/home/u/Applications/Arcade/${id}.AppImage`,
       dataFolders: [`/home/u/.config/${id}`], reason: null, description: entry.description, category: entry.category,
       icon: entry.icon, platforms: entry.platforms, minTools: entry.minTools, installReason: null,
@@ -23,6 +23,8 @@
     preferences: {
       linkEnabled: true, channels: {}, updates: { enabled: true, autoUpdate: {} },
       notificationsEnabled: true, theme: 'light', onboardingComplete: true,
+      // This release's What's new is read, so screens show the plain Home (WhatsNew has its own check).
+      whatsNewSeen: __TOOLS_MINOR__,
     },
     updates: { schema: 1, lastCheck: null, lastSuccess: null, lastFailure: null, apps: {} },
   };
@@ -58,6 +60,16 @@
     shortcuts_index: () => null,
     rebuild_shortcut_index: () => ({ error: null }),
     set_app_shortcut: () => ({ applied: true, via: 'hyprland' }),
+    start_shortcut_recording: () => false,
+    stop_shortcut_recording: () => null,
+    check_shortcut_conflict: () => null,
+    tour_watch: () => ({ live: false }),
+    tour_stop: () => null,
+    set_tour: () => null,
+    whats_new_seen: () => null,
+    mac_shortcut_plan: () => [],
+    window_material: () => null,
+    print_page: () => null,
     shortcut_labels: () => ({}),
     catalog_data: () => ({ catalog: CATALOG, engines: ENGINES }),
     tray_ui_intent: () => null,

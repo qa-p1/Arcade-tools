@@ -9,7 +9,7 @@
   import { api, appEvents, listsUpdates, type AppView, type Channel, type Operation, type UiControlReport, type UiRenderReport } from './lib/api';
   import {
     attempt, cancelOperation, changeChannel, confirmSelfUpdate, changeLogin, checkAllUpdates, checkUpdates, checkUpdatesOnWindowOpen, confirmOperation,
-    initialize, installBundle, openLearn, updateAll, launchAll, launchApp, openReleases, receiveInstallRequest, receiveProgress, refresh, reviewInstall, reviewUpdate, setAutoUpdate, setMessage, toggleLink,
+    initialize, installBundle, openLearn, updateAll, launchApp, openReleases, receiveInstallRequest, receiveProgress, refresh, reviewInstall, reviewUpdate, setAutoUpdate, setMessage, toggleLink,
     setUpdateChecks, asFailure } from './lib/controller';
   import Apps from './tabs/Apps.svelte';
   import Engines from './tabs/Engines.svelte';
@@ -56,6 +56,16 @@
     ui.theme = theme;
     document.documentElement.dataset.theme = theme;
     void attempt(() => api.setTheme(theme));
+    applyMaterial();
+  }
+
+  /** Windows 11 draws Mica behind the sidebar, in Tools' own light or dark; elsewhere the window stays opaque. */
+  function applyMaterial(): void {
+    const dark = ui.theme === 'system' ? window.matchMedia('(prefers-color-scheme: dark)').matches : ui.theme === 'dark';
+    void api.windowMaterial(dark).then((material) => {
+      if (material === 'mica') document.documentElement.dataset.material = material;
+      else delete document.documentElement.dataset.material;
+    }).catch(() => undefined);
   }
 
   function selectTab(tab: ShellTab): void {
@@ -167,7 +177,17 @@
           appEvents.managerMessage((message) => setMessage(message, true)),
           appEvents.updatesChanged((updates) => {
             ui.updates = updates;
+            void api.catalogData().then((data) => {
+              // A scheduled check refreshes the catalog too; list apps it added.
+              const known = new Set(ui.catalogData?.catalog.apps.map((app) => app.id) ?? []);
+              const added = ui.catalogData && data.catalog.apps.some((app) => !known.has(app.id));
+              ui.catalogData = data;
+              if (added) void attempt(refresh);
+            }).catch(() => undefined);
+          }),
+          appEvents.catalogChanged(() => {
             void api.catalogData().then((data) => { ui.catalogData = data; }).catch(() => undefined);
+            void attempt(refresh);
           }),
           appEvents.shortcutsChanged(() => { void api.shortcutsIndex().then((index) => { ui.shortcutsIndex = index; setShortcutsEnabled(true); }); }),
           appEvents.trayNavigation(openIntent),
@@ -175,6 +195,7 @@
         if (disposed) handlers.forEach((stop) => stop());
         else unlisten = handlers;
         await initialize();
+        applyMaterial();
         initialized = true;
         await tick();
         windowReady();
@@ -301,9 +322,9 @@
         active={ui.tab === 'home'}
         apps={ui.apps}
         updates={ui.updates}
+        shortcuts={ui.shortcutsIndex}
         busy={ui.busy}
         onOpen={(app) => launchApp(app, 'foreground')}
-        onStartAll={launchAll}
         onCheckNow={checkAllUpdates}
         onSelectTab={selectTab}
         onFix={(app, operation) => confirmOperation(app, operation)}

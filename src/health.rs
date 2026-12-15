@@ -99,7 +99,7 @@ pub fn inspect(paths: &Paths, catalog: &Catalog) -> Result<Vec<HealthIssue>> {
             if peer.id == crate::everywhere::HELPER_ID {
                 continue;
             }
-            let native = crate::apps::APPS.contains(&peer.id.as_str()) || peer.id == ids::TOOLS;
+            let native = crate::apps::is_app(&peer.id) || peer.id == ids::TOOLS;
             let dev = document.additions.install == Some(InstallMethod::Dev)
                 || arcade_link::install::is_dev_build(Path::new(&peer.executable));
             let receipt = if native {
@@ -167,7 +167,11 @@ pub fn inspect(paths: &Paths, catalog: &Catalog) -> Result<Vec<HealthIssue>> {
             }
         }
     }
-    for id in crate::apps::APPS.into_iter().chain([ids::TOOLS]) {
+    for id in crate::apps::all()
+        .iter()
+        .map(String::as_str)
+        .chain([ids::TOOLS])
+    {
         if ids_seen.contains(id) {
             continue;
         }

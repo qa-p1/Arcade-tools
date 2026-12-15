@@ -11,11 +11,9 @@
           "id": "cheat-sheet",
           "title": "Show shortcut cheat sheet",
           "keys": {
-            "default": "Super+Slash",
-            "windows": "Ctrl+Alt+Slash",
-            "macos": "Ctrl+Alt+Slash"
+            "default": "Super+Slash"
           },
-          "rebindable": false
+          "rebindable": true
         }
       ]
     },

@@ -5,6 +5,7 @@
   import { asFailure, confirmOperation, installBundle, launchApp } from '../lib/controller';
   import { askForConfirmation, ui } from '../lib/state.svelte';
   import KeyChips from '../components/KeyChips.svelte';
+  import ShortcutTour from '../components/ShortcutTour.svelte';
   import { api, type AppView, type Bundle } from '../lib/api';
   import { setTabEnabled, type ShellTab } from '../lib/tabs.svelte';
   import type { ShortcutsIndex } from '../lib/shortcuts';
@@ -61,7 +62,7 @@
 
   /** The app's own global shortcut (the first one it registers), shown so people learn the key. */
   function shortcutOf(app: AppView): string[] {
-    return shortcuts?.arcade.find((shortcut) => shortcut.app === app.id)?.display ?? [];
+    return shortcuts?.arcade.find((shortcut) => shortcut.app === app.id && shortcut.keys.length > 0)?.display ?? [];
   }
 
   /** One confirmation for every app picked, then they install one after another. */
@@ -158,10 +159,12 @@
       <span class="glyph-tile lg done"><Icon name="check" size={24} /></span>
       <h1>You're all set</h1>
       <p class="lede">{tryApps.length ? 'Try your apps. Each one has a shortcut that works from any app.' : 'Your apps are in Apps. You can set them up again from Settings › General.'}</p>
-      {#if tryApps.length}
+      {#if tryApps.length && tryApps.some((app) => shortcutOf(app).length)}
+        <div class="try-list"><ShortcutTour active={active && step === 'done'} apps={tryApps} {shortcuts} {run} /></div>
+      {:else if tryApps.length}
         <div class="list try-list">{#each tryApps as app (app.id)}{@const keys = shortcutOf(app)}<div class="row"><AppMark id={app.id} /><span class="row-main"><span class="row-title">{app.name}</span><span class="row-sub">{app.tagline}</span></span>{#if keys.length}<KeyChips keys={keys} os={shortcuts?.os ?? ""} />{/if}<button type="button" class="btn sm" onclick={() => run(() => launchApp(app, 'foreground'), app.name)}>Try it</button></div>{/each}</div>
       {/if}
-      {#if shortcuts}<p class="tip muted">Press <kbd class="key-chip">{shortcuts.os === 'windows' ? 'Ctrl+Alt+/' : shortcuts.os === 'macos' ? 'Ctrl+Option+/' : 'Super+/'}</kbd> in any app to see its shortcuts.</p>{/if}
+      {#if shortcuts}<p class="tip muted">Press <kbd class="key-chip">{shortcuts.arcade.find((item) => item.app === 'arcade.tools' && item.display.length)?.display[0] ?? (shortcuts.os === 'windows' ? 'Win+/' : shortcuts.os === 'macos' ? '⌘/' : 'Super+/')}</kbd> in any app to see its shortcuts.</p>{/if}
       <div class="btn-group"><button type="button" class="btn primary" onclick={onComplete}>Go to Home</button><button type="button" class="btn ghost" onclick={() => onSelectTab('learn')}>Read the guide</button><button type="button" class="btn ghost" onclick={() => step = 'choose'}>Choose more apps</button></div>
     </div>
   {/if}

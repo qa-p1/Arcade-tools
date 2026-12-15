@@ -3,11 +3,12 @@
 //! Native registration lives in Tools. Hyprland uses a runtime bind; other
 //! Wayland desktops return a user-owned bind hint.
 
+#[cfg(not(windows))]
 use std::cell::RefCell;
 use std::str::FromStr;
 
 use global_hotkey::hotkey::{Code, HotKey, Modifiers};
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use serde::Serialize;
 
@@ -30,6 +31,8 @@ pub struct Registration {
 
 #[cfg(target_os = "linux")]
 mod hypr_runtime;
+#[cfg(windows)]
+mod windows;
 #[cfg(target_os = "linux")]
 mod x11;
 #[cfg(target_os = "linux")]
@@ -37,7 +40,7 @@ enum Active {
     X11(x11::Active),
     Hyprland(hypr_runtime::Active),
 }
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 struct Active(GlobalHotKeyManager, HotKey);
 #[cfg(target_os = "linux")]
 impl Drop for Active {
@@ -52,34 +55,61 @@ impl Drop for Active {
         }
     }
 }
+#[cfg(not(windows))]
 thread_local! { static ACTIVE: RefCell<Option<Active>> = const { RefCell::new(None) }; }
+#[cfg(windows)]
+static ACTIVE: std::sync::Mutex<Option<windows::Active>> = std::sync::Mutex::new(None);
 
 pub fn default_accelerator() -> &'static str {
     if cfg!(target_os = "macos") {
-        "Ctrl+Option+/"
+        "Command+/"
     } else if cfg!(windows) {
-        "Ctrl+Alt+/"
+        "Win+/"
     } else {
         "Super+/"
     }
 }
 
-pub fn parse(accelerator: &str) -> Result<HotKey, String> {
-    let parts: Vec<String> = accelerator
-        .split('+')
-        .map(str::trim)
-        .map(|part| match part.to_ascii_lowercase().as_str() {
-            "win" | "meta" | "super" | "cmd" | "command" | "logo" => "Super".into(),
-            "control" | "ctrl" => "Ctrl".into(),
-            "option" | "alt" => "Alt".into(),
-            "/" | "slash" => "Slash".into(),
-            _ => part.to_string(),
-        })
-        .collect();
-    if parts.len() < 2 {
-        return Err("the overlay shortcut needs a modifier".into());
+/// Validates and returns the canonical Link accelerator for a global shortcut.
+/// Accepts any valid combination (including standalone function/media/Print keys)
+/// and rejects plain typing keys or Shift-only chords.
+pub fn validate(accelerator: &str) -> Result<String, String> {
+    let canonical =
+        arcade_link::accelerator::normalize(accelerator).map_err(|error| error.to_string())?;
+    if let Some(reason) = arcade_link::hotkeys::unusable(&canonical) {
+        return Err(reason.into());
     }
-    HotKey::from_str(&parts.join("+")).map_err(|error| error.to_string())
+    #[cfg(windows)]
+    windows::parse_native(&canonical)?;
+    Ok(canonical)
+}
+
+fn to_global_hotkey_key(key: &str) -> &str {
+    match key {
+        "Up" => "ArrowUp",
+        "Down" => "ArrowDown",
+        "Left" => "ArrowLeft",
+        "Right" => "ArrowRight",
+        "Print" => "PrintScreen",
+        "Menu" => "ContextMenu",
+        "VolumeUp" => "AudioVolumeUp",
+        "VolumeDown" => "AudioVolumeDown",
+        "VolumeMute" => "AudioVolumeMute",
+        "MediaNext" => "MediaTrackNext",
+        "MediaPrevious" => "MediaTrackPrevious",
+        other => other,
+    }
+}
+
+pub fn parse(accelerator: &str) -> Result<HotKey, String> {
+    let canonical = validate(accelerator)?;
+    let parts: Vec<&str> = canonical.split('+').collect();
+    let Some((key, mods)) = parts.split_last() else {
+        return Err("missing shortcut key".into());
+    };
+    let mut rendered: Vec<&str> = mods.to_vec();
+    rendered.push(to_global_hotkey_key(key));
+    HotKey::from_str(&rendered.join("+")).map_err(|error| error.to_string())
 }
 
 pub fn backend_for(hyprland: bool, wayland: bool) -> Via {
@@ -105,13 +135,13 @@ fn overlay_executable() -> std::path::PathBuf {
         .unwrap_or_else(|| name.into())
 }
 
-/// Call on the Tools main thread (required by global-hotkey on macOS/Windows).
-/// Tools must keep its native event loop running and call unregister on quit.
-#[cfg(not(target_os = "linux"))]
+/// Call on the Tools main thread on macOS (required by global-hotkey).
+/// On Windows, registration runs on its own dedicated message-pumping thread.
+#[cfg(target_os = "macos")]
 type Pressed = Box<dyn Fn() + Send + Sync>;
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 static PRESSED: std::sync::Mutex<Option<(u32, Pressed)>> = std::sync::Mutex::new(None);
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 static HANDLER: std::sync::Once = std::sync::Once::new();
 
 pub fn register(accelerator: &str) -> Result<Registration, String> {
@@ -128,13 +158,16 @@ pub fn register(accelerator: &str) -> Result<Registration, String> {
     })
 }
 
-/// Native registration must run on the Tools main thread. The event callback
-/// queues work; it must not block the platform's event handler.
+/// Native registration must run on the Tools main thread on macOS. On Windows,
+/// registration uses a dedicated Win32 message-pumping thread so WM_HOTKEY is
+/// always dispatched reliably. The event callback must not block the loop.
 pub fn register_with_handler(
     accelerator: &str,
     pressed: impl Fn() + Send + Sync + 'static,
 ) -> Result<Registration, String> {
-    let hotkey = parse(accelerator)?;
+    let canonical = validate(accelerator)?;
+    #[cfg(not(windows))]
+    let hotkey = parse(&canonical)?;
     unregister()?;
     let hyprland =
         cfg!(target_os = "linux") && std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some();
@@ -142,20 +175,31 @@ pub fn register_with_handler(
         && (std::env::var_os("WAYLAND_DISPLAY").is_some()
             || std::env::var("XDG_SESSION_TYPE").is_ok_and(|session| session == "wayland"));
     let via = backend_for(hyprland, wayland);
+    #[cfg(not(windows))]
     if via == Via::Manual {
         return Ok(Registration {
             via,
             hint: Some(manual_hint(hotkey, hyprland)?),
         });
     }
+    #[cfg(windows)]
+    {
+        let registration = windows::register(&canonical, pressed)?;
+        *ACTIVE.lock().unwrap_or_else(|e| e.into_inner()) = Some(registration);
+        Ok(Registration { via, hint: None })
+    }
     #[cfg(target_os = "linux")]
-    let registration = if hyprland {
-        Active::Hyprland(hypr_runtime::register(hotkey, &overlay_executable())?)
-    } else {
-        Active::X11(x11::register(hotkey, pressed)?)
-    };
-    #[cfg(not(target_os = "linux"))]
-    let registration = {
+    {
+        let registration = if hyprland {
+            Active::Hyprland(hypr_runtime::register(hotkey, &overlay_executable())?)
+        } else {
+            Active::X11(x11::register(hotkey, pressed)?)
+        };
+        ACTIVE.with(|active| *active.borrow_mut() = Some(registration));
+        Ok(Registration { via, hint: None })
+    }
+    #[cfg(target_os = "macos")]
+    {
         let manager = GlobalHotKeyManager::new().map_err(|error| error.to_string())?;
         manager
             .register(hotkey)
@@ -176,12 +220,12 @@ pub fn register_with_handler(
                 }
             }));
         });
-        Active(manager, hotkey)
-    };
-    ACTIVE.with(|active| *active.borrow_mut() = Some(registration));
-    Ok(Registration { via, hint: None })
+        ACTIVE.with(|active| *active.borrow_mut() = Some(Active(manager, hotkey)));
+        Ok(Registration { via, hint: None })
+    }
 }
 
+#[cfg(any(not(windows), test))]
 fn manual_hint(key: HotKey, hyprland: bool) -> Result<String, String> {
     if !hyprland {
         return Ok(MANUAL_HINT.into());
@@ -196,12 +240,18 @@ fn manual_hint(key: HotKey, hyprland: bool) -> Result<String, String> {
 }
 
 pub fn unregister() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        // Drop posts WM_QUIT and joins the hotkey thread so UnregisterHotKey completes.
+        let _ = ACTIVE.lock().unwrap_or_else(|e| e.into_inner()).take();
+        Ok(())
+    }
     #[cfg(target_os = "linux")]
     {
         ACTIVE.with(|active| active.borrow_mut().take());
         Ok(())
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "macos")]
     ACTIVE.with(|active| match active.borrow_mut().take() {
         Some(Active(manager, key)) => {
             *PRESSED.lock().unwrap_or_else(|e| e.into_inner()) = None;
@@ -308,8 +358,16 @@ mod tests {
 
     #[test]
     fn defaults_and_lua_056_arguments() {
-        for shortcut in ["Super+/", "Ctrl+Alt+/", "Ctrl+Option+/"] {
-            assert!(parse(shortcut).is_ok());
+        for shortcut in [
+            "Super+/",
+            "Win+/",
+            "Command+/",
+            "Ctrl+Alt+/",
+            "Ctrl+Option+/",
+            "F8",
+            "Print",
+        ] {
+            assert!(parse(shortcut).is_ok(), "failed to parse {shortcut}");
         }
         let key = parse("Super+/").unwrap();
         let hint = manual_hint(key, true).unwrap();
@@ -329,5 +387,6 @@ mod tests {
         );
         assert_eq!(hyprland::shell_quote("/a b/it's"), "'/a b/it'\\''s'");
         assert!(parse("/").is_err());
+        assert!(parse("Shift+S").is_err());
     }
 }

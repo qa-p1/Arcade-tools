@@ -93,4 +93,73 @@ impl Manager {
         prefs.updates.auto_update.insert(id.into(), enabled);
         self.save_preferences(&prefs)
     }
+    /// Quiet updates and What's new for someone who starts with this Tools: with no preferences yet and no app
+    /// installed (Tools' own receipt aside), apps update themselves while idle unless turned off, this release's
+    /// What's new counts as seen, and the macOS Option+Command offer is not needed (each app defaults to it there).
+    /// Anyone who already has preferences or apps keeps every setting. Returns whether it seeded.
+    pub fn seed_first_run(&self) -> Result<bool> {
+        let _lock = self.lock()?;
+        if self.paths.state().join("preferences.json").exists() || self.has_app_receipts() {
+            return Ok(false);
+        }
+        let mut prefs = Preferences::default();
+        prefs.updates.auto_update_default = true;
+        prefs.whats_new_seen = Some(crate::suite::current_minor());
+        prefs.mac_shortcuts.offered = true;
+        self.save_preferences(&prefs)?;
+        Ok(true)
+    }
+    fn has_app_receipts(&self) -> bool {
+        let store = Store::new(&self.paths.link);
+        let Ok(entries) = fs::read_dir(store.dir()) else {
+            return false;
+        };
+        entries.flatten().any(|entry| {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            name.ends_with(".json") && name != format!("{}.json", ids::TOOLS)
+        })
+    }
+    /// The What's new card for `minor` was seen or dismissed.
+    pub fn set_whats_new_seen(&self, minor: &str) -> Result<()> {
+        if crate::suite::minor_version(minor).as_deref() != Some(minor) {
+            return Err(Error::new("preferences", "Unknown version."));
+        }
+        let _lock = self.lock()?;
+        let mut prefs = self.preferences()?;
+        prefs.whats_new_seen = Some(minor.into());
+        self.save_preferences(&prefs)
+    }
+    /// Saves the tour's progress: apps done (confirmed or skipped) and whether it ended.
+    pub fn set_tour(&self, done: Vec<String>, finished: bool) -> Result<()> {
+        for id in &done {
+            manager_id(id)?;
+        }
+        let _lock = self.lock()?;
+        let mut prefs = self.preferences()?;
+        let mut done = done;
+        done.sort();
+        done.dedup();
+        prefs.tour = TourProgress { finished, done };
+        self.save_preferences(&prefs)
+    }
+    /// Records the answer to the macOS Option+Command offer and, when applied, the accelerators to put back.
+    pub fn set_mac_shortcuts(&self, previous: BTreeMap<String, String>) -> Result<()> {
+        for (key, accelerator) in &previous {
+            let (app, shortcut) = key
+                .split_once('/')
+                .ok_or_else(|| Error::new("preferences", "Unknown shortcut."))?;
+            manager_id(app)?;
+            if shortcut.is_empty() || arcade_link::accelerator::normalize(accelerator).is_err() {
+                return Err(Error::new("preferences", "Unknown shortcut."));
+            }
+        }
+        let _lock = self.lock()?;
+        let mut prefs = self.preferences()?;
+        prefs.mac_shortcuts = MacShortcuts {
+            offered: true,
+            previous,
+        };
+        self.save_preferences(&prefs)
+    }
 }

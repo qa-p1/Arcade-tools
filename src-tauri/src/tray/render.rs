@@ -60,7 +60,11 @@ mod platform {
                 items,
             } => SubMenu {
                 label: title.replace('_', "__"),
-                icon_data: assets::png(glyph).to_vec(),
+                icon_data: if glyph.is_empty() {
+                    Vec::new()
+                } else {
+                    assets::png(glyph).to_vec()
+                },
                 submenu: items.iter().map(menu).collect(),
                 ..Default::default()
             }
@@ -151,11 +155,13 @@ mod native {
                     items,
                 } => {
                     let submenu = Submenu::new(app, title, true)?;
-                    submenu.set_icon(Some(Image::new_owned(
-                        assets::rgba(glyph).to_vec(),
-                        32,
-                        32,
-                    )))?;
+                    if !glyph.is_empty() {
+                        submenu.set_icon(Some(Image::new_owned(
+                            assets::rgba(glyph).to_vec(),
+                            32,
+                            32,
+                        )))?;
+                    }
                     fill(app, items, &mut |i| submenu.append(i), actions)?;
                     append(&submenu)?;
                 }

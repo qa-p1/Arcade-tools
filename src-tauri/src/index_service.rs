@@ -415,7 +415,7 @@ fn build(options: &Options) -> (Index, Vec<PathBuf>) {
         .apps()
         .iter()
         .filter_map(|app| {
-            if !arcade_link::manifest::ids::APPS.contains(&app.id.as_str()) {
+            if !arcade_tools_core::apps::is_app(&app.id) {
                 return None;
             }
             let version = registry

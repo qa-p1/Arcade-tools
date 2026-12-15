@@ -141,7 +141,18 @@ impl Paths {
             } else {
                 "clipboard"
             }),
-            Os::Linux => root.join(format!("{}.AppImage", app_name(id).replace(' ', "-"))),
+            Os::Linux => match crate::apps::catalog_contract(id) {
+                Some(contract) => root.join(&contract.linux_executable),
+                None => root.join(format!("{}.AppImage", app_name(id).replace(' ', "-"))),
+            },
+            Os::Windows if crate::apps::catalog_contract(id).is_some() => root.join(
+                &crate::apps::catalog_contract(id)
+                    .unwrap()
+                    .windows_executable,
+            ),
+            Os::Macos if crate::apps::catalog_contract(id).is_some() => root
+                .join("Contents/MacOS")
+                .join(&crate::apps::catalog_contract(id).unwrap().macos_executable),
             Os::Windows => root.join(format!(
                 "{}.exe",
                 if id == ids::BOX {
@@ -167,7 +178,7 @@ impl Paths {
     /// or not the app has moved yet. Not every folder exists.
     pub fn data_folders(&self, id: &str, os: Os) -> Vec<PathBuf> {
         let mut folders = self.known_data_folders(id, os);
-        if !ids::APPS.contains(&id) && id != ids::TOOLS {
+        if !crate::apps::is_app(id) && id != ids::TOOLS {
             return folders;
         }
         let dirs = self.app_dirs(id, os);
@@ -183,6 +194,9 @@ impl Paths {
         folders
     }
     fn known_data_folders(&self, id: &str, os: Os) -> Vec<PathBuf> {
+        if let Some(contract) = crate::apps::catalog_contract(id) {
+            return self.contract_data_folders(contract, os);
+        }
         match os {
             Os::Linux => match id {
                 ids::BOX => vec![
@@ -257,6 +271,33 @@ impl Paths {
                 }
             }
         }
+    }
+    /// A catalog app's own extra folders (validated: under this platform's
+    /// root, in a folder named for Arcade).
+    fn contract_data_folders(&self, contract: &crate::apps::AppContract, os: Os) -> Vec<PathBuf> {
+        use crate::apps::Root;
+        let folders = match os {
+            Os::Linux => &contract.data_folders.linux,
+            Os::Windows => &contract.data_folders.windows,
+            Os::Macos => &contract.data_folders.macos,
+        };
+        folders
+            .iter()
+            .filter(|folder| folder.root.os() == os)
+            .map(|folder| {
+                let root = match folder.root {
+                    Root::Config => self.config.clone(),
+                    Root::Data => self.data.clone(),
+                    Root::Cache => self.cache.clone(),
+                    Root::Roaming => self.roaming.clone(),
+                    Root::Local => self.local.clone(),
+                    Root::Support => self.home.join("Library/Application Support"),
+                    Root::Caches => self.home.join("Library/Caches"),
+                    Root::Preferences => self.home.join("Library/Preferences"),
+                };
+                root.join(&folder.path)
+            })
+            .collect()
     }
     /// The app's start-at-login entry under the name its current release
     /// uses: `dev.arcade.<App>` on Linux and macOS for the apps that moved to
@@ -414,9 +455,9 @@ impl Paths {
 }
 
 fn system_bundle_path(path: &Path) -> bool {
-    crate::apps::APPS
+    crate::apps::all()
         .iter()
-        .copied()
+        .map(String::as_str)
         .chain([ids::TOOLS])
         .any(|id| {
             path.starts_with(Path::new("/Applications").join(format!("{}.app", app_name(id))))
@@ -424,7 +465,7 @@ fn system_bundle_path(path: &Path) -> bool {
 }
 
 pub fn app_id(id: &str) -> Result<()> {
-    if !crate::apps::APPS.contains(&id) {
+    if !crate::apps::is_app(id) {
         return Err(Error::new("unsupported_input", "Unknown Arcade app."));
     }
     Ok(())

@@ -190,6 +190,7 @@ impl ApplicationHandler<Command> for App {
             window.set_ime_allowed(true);
             window.set_visible(true);
             window.focus_window();
+            arcade_link::hotkeys::bring_to_front();
             window.request_redraw();
             self.window = Some(window);
             Ok::<_, String>(())
@@ -207,6 +208,7 @@ impl ApplicationHandler<Command> for App {
             Command::Show => {
                 if let Some(window) = &self.window {
                     window.focus_window();
+                    arcade_link::hotkeys::bring_to_front();
                 }
             }
         }

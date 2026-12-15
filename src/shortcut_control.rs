@@ -102,8 +102,30 @@ pub fn set(
     id: &str,
     accelerator: &str,
 ) -> Result<arcade_link::app::ShortcutSetResult> {
+    set_with_options(manager, index, app, id, accelerator, false)
+}
+
+pub fn set_with_options(
+    manager: &Manager,
+    index: &Value,
+    app: &str,
+    id: &str,
+    accelerator: &str,
+    force: bool,
+) -> Result<arcade_link::app::ShortcutSetResult> {
     crate::paths::app_id(app)?;
-    let normalized = validate(index, app, id, accelerator)?;
+    let normalized = if accelerator.trim().is_empty() {
+        String::new()
+    } else if force {
+        let canonical = accelerator::normalize(accelerator)
+            .map_err(|e| Error::new("shortcut", e.to_string()))?;
+        if let Some(reason) = arcade_link::hotkeys::unusable(&canonical) {
+            return Err(Error::new("shortcut", reason));
+        }
+        canonical
+    } else {
+        validate(index, app, id, accelerator)?
+    };
     let registry = Registry::load(&manager.paths.link);
     let manifest = registry
         .get(app)

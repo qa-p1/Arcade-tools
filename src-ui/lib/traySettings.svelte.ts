@@ -40,7 +40,9 @@ export async function loadTray(): Promise<void> {
   }
 }
 
-export async function saveTray(change: Partial<TrayPreferences>): Promise<void> {
+import type { ShortcutApplyOptions } from './api';
+
+export async function saveTray(change: Partial<TrayPreferences>, options?: ShortcutApplyOptions): Promise<void> {
   const view = tray.view;
   if (!view || tray.saving) return;
   tray.saving = true;
@@ -48,9 +50,15 @@ export async function saveTray(change: Partial<TrayPreferences>): Promise<void> 
   try {
     const preferences = await invoke<TrayPreferences>('tray_set_settings', {
       preferences: { ...view.preferences, ...change },
+      force: options?.force ?? null,
+      takeFromApp: options?.takeFromApp ?? null,
+      takeFromShortcut: options?.takeFromShortcut ?? null,
     });
     tray.view = { ...view, preferences };
     if (ui.testing) ui.shortcutsRevision += 1;
+    if ('shortcut' in change || 'shortcutsEnabled' in change) {
+      tray.view = await invoke<TrayView>('tray_get_settings').catch(() => tray.view);
+    }
   } catch (failure) {
     tray.error = message(failure);
   } finally {

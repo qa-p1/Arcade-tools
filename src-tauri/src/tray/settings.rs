@@ -1,4 +1,3 @@
-use arcade_link::manifest::ids;
 use arcade_tools_core::{paths::Paths, Error, Result};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -52,12 +51,14 @@ impl Preferences {
 
     pub fn normalize(&mut self, previous: &Self) -> Result<()> {
         self.shortcut = self.shortcut.trim().to_owned();
-        arcade_tools_overlay::registration::parse(&self.shortcut)
-            .map_err(|error| Error::new("shortcut", error))?;
+        if self.shortcuts_enabled || !self.shortcut.is_empty() {
+            arcade_tools_overlay::registration::validate(&self.shortcut)
+                .map_err(|error| Error::new("shortcut", error))?;
+        }
         if self
             .excluded
             .iter()
-            .any(|id| !ids::APPS.contains(&id.as_str()))
+            .any(|id| !arcade_tools_core::apps::is_app(id))
         {
             return Err(Error::new("tray_settings", "Unknown Arcade app exclusion."));
         }
@@ -100,6 +101,7 @@ pub fn login_available(paths: &Paths) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use arcade_link::manifest::ids;
 
     /// D9: every released 0.x (0.2.0–0.4.6) wrote these six fields and no schema.
     #[test]

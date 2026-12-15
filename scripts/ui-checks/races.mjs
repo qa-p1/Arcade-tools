@@ -139,16 +139,22 @@ export default {
     const section = await page.textContent('section[aria-label="Release history"]');
     assert(section.includes('arcade.find-9.0') && !section.includes('arcade.box-9.0'), `history: ${section}`);
   },
-  async 'Start all reports failures and opens apps in the background'(page) {
-    await page.evaluate(() => window.__mock.on('launch_app', ({ id }) => { if (id === 'arcade.clipboard') throw { code: 'launch', message: 'It exited right away.' }; return null; }));
+  async 'Home shows what each app does and Try it, never process state (plan move 3)'(page) {
     await tab(page, 'home');
-    await page.click('text=Open all stopped apps');
-    await sleep(500);
+    await page.waitForSelector('#panel-home .home-tile');
+    const home = await page.textContent('#panel-home');
+    assert(!/Not running|Running|Starting…|Open all stopped apps/.test(home), `process state on Home: ${home.replace(/\s+/g, ' ').slice(0, 300)}`);
+    const tiles = await page.locator('#panel-home .home-tile').count();
+    const tries = await page.locator('#panel-home .home-tile button', { hasText: 'Try it' }).count();
+    assert(tiles === 8 && tries === 8, `${tiles} tiles, ${tries} Try it buttons`);
+    assert(await page.locator('#panel-home [aria-label^="Restart"]').count() === 0, 'Restart is offered on Home');
+    // Each tile says what the app does (its catalog tagline), Control's included.
+    const control = await page.textContent('#panel-home .home-tile:has-text("Arcade Control")');
+    assert(/one shortcut away|Apps, processes/.test(control), control);
+    await page.click('#panel-home .home-tile:has-text("Arcade Look") >> text=Try it');
+    await sleep(300);
     const launches = await calls(page, 'launch_app');
-    const message = await page.textContent('.shell-main');
-    assert(launches.length === 7, `${launches.length} launches`);
-    assert(launches.every((l) => l.mode === 'background'), `modes ${launches.map((l) => l.mode)}`);
-    assert(/Clipboard/.test(message) && /6 of 7|Started 6/.test(message), `message: ${message.replace(/\s+/g, ' ').slice(0, 200)}`);
+    assert(launches.length === 1 && launches[0].id === 'arcade.look' && launches[0].mode === 'foreground', JSON.stringify(launches));
   },
   async 'Confirmation keeps line breaks'(page) {
     await withUpdate(page, 'arcade.look', '2.0.0', 'n');

@@ -262,6 +262,23 @@ pub fn share_catalog(paths: &Paths, catalog_text: &str) -> Result<bool> {
         .map_err(|e| Error::new("catalog", e.to_string()))
 }
 
+/// Removes Link's shared copy of the app list when no Arcade app other than Tools is registered any more (Tools'
+/// "remove data"); with another app still registered the copy stays, so that app keeps naming peers the same way.
+pub fn forget_shared_catalog(paths: &Paths) {
+    let others = std::fs::read_dir(&paths.link.registry)
+        .map(|entries| {
+            entries.flatten().any(|entry| {
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                name.ends_with(".json") && name != "arcade.tools.json"
+            })
+        })
+        .unwrap_or(false);
+    if !others {
+        let _ = std::fs::remove_file(paths.link.catalog());
+    }
+}
+
 // ---- The Everywhere page --------------------------------------------------------------------------------------
 
 /// The most actions with their own menu entry (besides "Arcade…"); the helper writes no more.
@@ -786,5 +803,30 @@ mod tests {
             (1, folder.as_str())
         );
         let _ = std::fs::remove_dir_all(root);
+    }
+}
+
+#[cfg(test)]
+mod shared_catalog_tests {
+    use super::*;
+
+    #[test]
+    fn remove_data_takes_the_shared_catalog_only_when_tools_was_the_last_app() {
+        let root = tempfile::tempdir().unwrap();
+        let paths = Paths::under(root.path());
+        let shared = paths.link.catalog();
+        let write = |path: &std::path::Path| {
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "{}").unwrap();
+        };
+        write(&shared);
+        write(&paths.link.registry.join("arcade.find.json"));
+        forget_shared_catalog(&paths);
+        assert!(shared.exists(), "Find is still registered and may read it");
+        std::fs::remove_file(paths.link.registry.join("arcade.find.json")).unwrap();
+        write(&paths.link.registry.join("arcade.tools.json"));
+        forget_shared_catalog(&paths);
+        assert!(!shared.exists());
+        forget_shared_catalog(&paths); // nothing left: still fine
     }
 }

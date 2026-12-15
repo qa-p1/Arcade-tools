@@ -1035,6 +1035,9 @@ fn remove_managed_shelf_entry(paths: &Paths) -> Result<()> {
 }
 
 pub fn windows_run_name(id: &str) -> &'static str {
+    if let Some(contract) = crate::apps::catalog_contract(id) {
+        return contract.windows_run_name.as_str();
+    }
     match id {
         ids::BOX => "Arcade Box",
         ids::LENS => "ArcadeLens",
@@ -1080,6 +1083,9 @@ pub fn autostart_enabled(paths: &Paths, id: &str) -> bool {
     any_entry()
 }
 pub fn login_supported(id: &str, os: Os) -> bool {
+    if let Some(contract) = crate::apps::catalog_contract(id) {
+        return contract.start_at_login;
+    }
     // Arcade Control runs on demand and manages its own shortcut keeper at login.
     id != ids::CONTROL && !(os == Os::Macos && matches!(id, ids::WHEEL | ids::CLIPBOARD))
 }

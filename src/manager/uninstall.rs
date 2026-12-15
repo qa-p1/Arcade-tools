@@ -17,7 +17,7 @@ impl Manager {
         let catalog = self.catalog()?;
         let mut ids: std::collections::BTreeSet<String> =
             catalog.apps.iter().map(|app| app.id.clone()).collect();
-        ids.extend(crate::apps::APPS.into_iter().map(String::from));
+        ids.extend(crate::apps::all());
         ids.extend(registry.apps().iter().map(|peer| peer.id.clone()));
         ids.remove(ids::TOOLS);
         let mut apps = Vec::new();
@@ -297,14 +297,14 @@ impl Manager {
     pub fn release_managed_apps(&self) -> Result<Vec<String>> {
         let store = Store::new(&self.paths.link);
         let mut released = Vec::new();
-        for id in crate::apps::APPS.into_iter().filter(|id| *id != ids::TOOLS) {
+        for id in self.app_ids().iter().map(String::as_str) {
             if let Some(previous) = PreviousInstallation::read(&self.paths, id)? {
                 previous.remove(&self.paths)?;
             }
             platform::remove(&self.paths.state().join(format!("{id}.previous.json")))?;
         }
         installation::remove_orphan_snapshots(&self.paths, &[])?;
-        for id in crate::apps::APPS.into_iter().filter(|id| *id != ids::TOOLS) {
+        for id in self.app_ids().iter().map(String::as_str) {
             let Some(mut receipt) = store.read(id)? else {
                 continue;
             };

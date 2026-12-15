@@ -3,6 +3,7 @@
   // parent `.list`: Settings puts each part in its own section, onboarding
   // shows them together.
   import { untrack } from 'svelte';
+  import type { ShortcutApplyOptions } from '../lib/api';
   import { ui } from '../lib/state.svelte';
   import { keepOwnIcon, loadTray, saveTray, tray, watchTray } from '../lib/traySettings.svelte';
   import { normalizeChord } from '../lib/chords';
@@ -33,8 +34,8 @@
     return [...arcade, ...wm];
   }
 
-  async function applyShortcut(chord: string): Promise<void> {
-    await saveTray({ shortcut: chord });
+  async function applyShortcut(chord: string, options?: ShortcutApplyOptions): Promise<void> {
+    await saveTray({ shortcut: chord }, options);
     if (tray.error) throw new Error(tray.error);
   }
 </script>
@@ -69,7 +70,7 @@
       {#if view.preferences.shortcutsEnabled}
         <div class="row overlay-shortcut">
           <div class="row-main"><div class="row-title" id="overlay-shortcut-label">Overlay shortcut</div></div>
-          <ShortcutRecorder value={view.preferences.shortcut} label="Overlay shortcut" defaultValue={view.defaultShortcut} disabled={locked} {conflictsFor} onApply={applyShortcut} />
+          <ShortcutRecorder value={view.preferences.shortcut} label="Overlay shortcut" defaultValue={view.defaultShortcut} targetApp="arcade.tools" targetShortcut="cheat-sheet" disabled={locked} {conflictsFor} onApply={applyShortcut} />
         </div>
         {#if view.shortcutStatus.hint || view.shortcutStatus.error}
           <div class="row-extra flush">

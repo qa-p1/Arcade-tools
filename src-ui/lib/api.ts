@@ -20,6 +20,8 @@ export interface AppView {
   running: boolean;
   /** Its program runs but hasn't answered over the Link yet. */
   starting: boolean;
+  /** Runs on demand (Arcade Control): never kept running, never started by "Start all". */
+  onDemand?: boolean;
   channel: Channel;
   healthy: boolean;
   startAtLogin: boolean;
@@ -130,7 +132,16 @@ interface Preferences {
   notificationsEnabled: boolean;
   theme: 'system' | 'light' | 'dark';
   onboardingComplete: boolean;
+  /** The minor release ("1.3") whose What's new card was read; absent before any was. */
+  whatsNewSeen?: string;
+  /** How far the shortcut tour got (resumable from Learn). */
+  tour?: { finished: boolean; done?: string[] };
+  /** The macOS Option+Command offer: answered, and what Revert puts back. */
+  macShortcuts?: { offered: boolean; previous?: Record<string, string> };
 }
+/** One app's change in the macOS Option+Command set. */
+export interface FamilyChange { app: string; name: string; shortcut: string; title: string; from: string; to: string }
+export interface FamilyResult { applied: number; failed: string[] }
 export interface Dashboard {
   apps: { id: string; pid: number | null; memoryBytes: number | null; cpuPercent: number | null; uptimeSeconds: number | null; tray: string | null; linkEnabled: boolean; reachable: boolean }[];
   totalMemoryBytes: number;
@@ -225,6 +236,26 @@ export interface UiRenderReport {
   dialog: string | null;
   controls: UiControlReport[];
   phase: string;
+}
+
+export interface ShortcutConflictInfo {
+  kind: 'arcade' | 'system' | 'held' | 'wm';
+  message: string;
+  canOverwrite: boolean;
+  overwriteLabel: string;
+  ownerApp?: string;
+  ownerShortcut?: string;
+}
+
+export interface ShortcutRecordEvent {
+  kind: 'held' | 'chord' | 'invalid' | 'cancel' | 'clear';
+  value?: string;
+}
+
+export interface ShortcutApplyOptions {
+  force?: boolean;
+  takeFromApp?: string;
+  takeFromShortcut?: string;
 }
 
 export interface ManagerFailure {
@@ -329,8 +360,33 @@ export const api = {
   uninstallToolsOnly: (removeData: boolean) => invoke<void>('uninstall_tools_only', { removeData }),
   uninstallAll: (plan: UninstallPlan) => invoke<{ results: { app: string; removed: boolean; reason: string }[] }>('uninstall_all', { plan }),
   uiRendered: (report: UiRenderReport) => invoke<void>('ui_rendered', { report }),
-  setAppShortcut: (id: string, shortcut: string, accelerator: string) => invoke<{ applied: boolean; via: string; hint?: string }>('set_app_shortcut', { id, shortcut, accelerator }),
+  startShortcutRecording: () => invoke<boolean>('start_shortcut_recording'),
+  stopShortcutRecording: () => invoke<void>('stop_shortcut_recording'),
+  checkShortcutConflict: (targetApp: string, targetShortcut: string, accelerator: string) =>
+    invoke<ShortcutConflictInfo | null>('check_shortcut_conflict', { targetApp, targetShortcut, accelerator }),
+  setAppShortcut: (id: string, shortcut: string, accelerator: string, options?: ShortcutApplyOptions) =>
+    invoke<{ applied: boolean; via: string; hint?: string }>('set_app_shortcut', {
+      id,
+      shortcut,
+      accelerator,
+      force: options?.force ?? null,
+      takeFromApp: options?.takeFromApp ?? null,
+      takeFromShortcut: options?.takeFromShortcut ?? null,
+    }),
   shortcutsIndex: () => invoke<ShortcutsIndex | null>('shortcuts_index'),
+  /** The tour listens for the app's own `shortcut.used`; `live: false` means Try it and "It worked" instead. */
+  tourWatch: (id: string, shortcut: string) => invoke<{ live: boolean }>('tour_watch', { id, shortcut }),
+  tourStop: () => invoke<void>('tour_stop'),
+  setTour: (done: string[], finished: boolean) => invoke<void>('set_tour', { done, finished }),
+  whatsNewSeen: () => invoke<void>('whats_new_seen'),
+  macShortcutPlan: () => invoke<FamilyChange[]>('mac_shortcut_plan'),
+  applyMacShortcuts: () => invoke<FamilyResult>('apply_mac_shortcuts'),
+  revertMacShortcuts: () => invoke<FamilyResult>('revert_mac_shortcuts'),
+  declineMacShortcuts: () => invoke<void>('decline_mac_shortcuts'),
+  /** The system print dialog for the window (the shortcut sheet; Save as PDF is in it). */
+  printPage: () => invoke<void>('print_page'),
+  /** The system material behind the window ("mica", "vibrancy") or null for the opaque window. */
+  windowMaterial: (dark: boolean | null) => invoke<string | null>('window_material', { dark }),
   rebuildShortcutIndex: () => invoke<{ error: string | null }>('rebuild_shortcut_index'),
   currentShortcutApp: () => invoke<string | null>('current_shortcut_app'),
   shortcutLabels: () => invoke<Record<string, string>>('shortcut_labels'),
@@ -349,8 +405,15 @@ export const appEvents = {
     listen<string>('manager-message', ({ payload }) => handler(payload)),
   shortcutsChanged: (handler: () => void): Promise<UnlistenFn> => listen('shortcut-index-built', handler),
   trayNavigation: (handler: (page: string) => void): Promise<UnlistenFn> => listen<string>('tray-navigation', ({ payload }) => handler(payload)),
+  /** The catalog changed on disk (Tools refreshes it once per start): new apps, docs or icons. */
+  catalogChanged: (handler: () => void): Promise<UnlistenFn> => listen('catalog-changed', handler),
   updatesChanged: (handler: (state: UpdateState) => void): Promise<UnlistenFn> =>
     listen<UpdateState>('updates-changed', ({ payload }) => handler(payload)),
+  /** The app's shortcut was pressed while the tour waited for it. */
+  tourShortcut: (handler: (pressed: { app: string; shortcut: string }) => void): Promise<UnlistenFn> =>
+    listen<{ app: string; shortcut: string }>('tour-shortcut', ({ payload }) => handler(payload)),
+  shortcutRecord: (handler: (event: ShortcutRecordEvent) => void): Promise<UnlistenFn> =>
+    listen<ShortcutRecordEvent>('shortcut-record', ({ payload }) => handler(payload)),
 };
 
 /** Whether the app's update is listed and counted (Updates page, Home, the tab badge), as the tray counts it: every

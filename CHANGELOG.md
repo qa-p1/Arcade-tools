@@ -5,16 +5,57 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [1.3.0] - 2026-12-11
+## [1.3.0] - 2026-12-15
 
-### Fixed
+### Added
 
-- **Catalog now refreshes during update checks and includes Arcade Control (`N13`).** Checking for updates (manual, window-open, or scheduled) now refreshes and caches `catalog.json` when online, updates the UI immediately so newly cataloged apps like Arcade Control appear as installed and update-managed, logs refresh failures with their URL to `arcade-tools.log`, and surfaces refresh failures in the UI. Updated the built-in catalog snapshot from upstream.
-- **Arcade helper progress window, notifications, and input de-duplication** via Arcade Link `v1.3.4` (`N14`..`N16`).
+- **Shortcut tour.** Setup ends with each new app's shortcut, one at a time: press it from any app and Tools
+  confirms it worked (it listens for the app's own `shortcut.used`), or use **Try it** and **It worked** where it
+  can't hear the app. Skip and End tour are always there; the tour resumes from **Learn** and can be taken again.
+- **What's new** on Home, once after an update to a new minor release; a new install starts with it read.
+- **Print sheet** on Shortcuts: every shortcut as one plain page, printed or saved as a PDF.
+- **Mica on Windows 11** behind the sidebar, in Tools' own light or dark theme; the content stays opaque. Older
+  Windows, macOS and Linux keep the opaque window.
+- **macOS: one shortcut family.** Home offers to move every Arcade app's shortcut to Option+Command once, with
+  Revert; new installs start there.
+- **New Arcade apps need no Tools release.** A catalog entry can carry an `install` object (contract 1: program
+  names, bundle id, Windows Run name, start at login, extra data folders, all optional with safe defaults). For an
+  app this build doesn't know, Tools validates it and then installs, updates, rolls back, repairs, launches, starts
+  at login, backs up, diagnoses and removes the app, and lists it in the tray and on Learn, with no code change.
+  The eight compiled apps keep their compiled contract. See `docs/dev/new-app.md`.
 
 ### Changed
 
-- Updated `arcade-link` and `arcade-helper` to Arcade Link `v1.3.4`.
+- **Home shows your apps, not their processes.** Each app's tile says what it does, shows its shortcut and offers
+  **Try it**; "Running / Not running", Start, Restart and the memory line are gone (they stay in the app's details
+  and the tray). Something broken shows on its tile with one **Fix**, and a single health problem gets its fix
+  right in the notice. Home no longer samples usage every 10 s.
+- **Motion spec v2**, shared across the suite: dialogs, toasts and overlays enter in 160 ms from scale 0.97, menus
+  pop from their trigger, buttons settle at 0.97 on press, hover fades in 80 ms; keyboard changes stay instant and
+  reduced motion turns it all off.
+- Updated `arcade-link` and `arcade-helper` to Arcade Link `v1.4.0` (pinned to the tag, as LINK-2 asks).
+
+### Fixed
+
+- **Windows: global shortcuts fire again**, the recorder hears every chord (Win combinations, chords other programs
+  hold) through Link 1.4's hook, and a clash with another Arcade app offers **Take it from** that app.
+- The recorder no longer misses a recording started right after the previous one ended.
+- Linux: the recorder hears **Super**. WebKitGTK reports the Super key on its own but never marks the keys pressed
+  with it, so Super+Alt+K was recorded as Alt+K; Tools now tracks the held Super key itself.
+- An app's shortcut that was cleared (or taken by another app) stays in Shortcuts as **No shortcut**, so it can be
+  given keys again from Tools.
+- Shortcut keys show as printed: **/** rather than "Slash", arrows as ↑ ↓ ← →.
+- The "see its shortcuts" hint on Shortcuts and at the end of setup shows the cheat-sheet shortcut you chose, not
+  the default.
+- Linux: a closed window gives back its memory after 8 s, inside the post-close memory budget.
+- **Arcade Control's tray menu matches the other apps'.** It now offers Settings and its own items (Running apps, Updates, Storage) even when it isn't running, starting it on demand, plus Restart and Quit while it runs.
+- **Arcade Control shows up right away on a fresh install or after updating Tools.** A catalog saved by an older
+  Tools no longer hides apps the newer built-in catalog knows (the newer `updated` date wins), Tools refreshes the
+  catalog once in the background shortly after it starts (when update checks are on) and the window, tray and Home
+  pick up a changed catalog without a manual refresh, including after a scheduled update check.
+
+- **Catalog now refreshes during update checks and includes Arcade Control (`N13`).** Checking for updates (manual, window-open, or scheduled) now refreshes and caches `catalog.json` when online, updates the UI immediately so newly cataloged apps like Arcade Control appear as installed and update-managed, logs refresh failures with their URL to `arcade-tools.log`, and surfaces refresh failures in the UI. Updated the built-in catalog snapshot from upstream.
+- **Arcade helper progress window, notifications, and input de-duplication** via Arcade Link `v1.3.4` (`N14`..`N16`).
 
 ## [1.2.2] - 2026-12-11
 

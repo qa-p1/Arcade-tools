@@ -770,9 +770,7 @@ fn integration_candidates(paths: &Paths, id: &str) -> Vec<PathBuf> {
         _ => id.replace('.', "-"),
     };
     let mut candidates = common_integration(paths, id, &legacy);
-    if let Some(current) =
-        arcade_link::manifest::os_identifier(id).filter(|current| *current != legacy)
-    {
+    if let Some(current) = crate::apps::os_identifier(id).filter(|current| *current != legacy) {
         for path in common_integration(paths, id, &current) {
             if !candidates.contains(&path) {
                 candidates.push(path);

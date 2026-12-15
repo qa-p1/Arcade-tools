@@ -27,6 +27,7 @@ pub mod self_update;
 mod settings_export;
 pub mod shortcut_control;
 pub mod source;
+pub mod suite;
 pub mod trust;
 pub mod updates;
 pub mod windows_login;

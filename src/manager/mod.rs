@@ -119,9 +119,49 @@ pub struct Preferences {
     pub theme: String,
     #[serde(default)]
     pub onboarding_complete: bool,
+    /// The minor release ("1.3") whose What's new card was seen. A new install starts with its own, so the card
+    /// shows only after an update (`Manager::seed_first_run`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub whats_new_seen: Option<String>,
+    /// How far the first-run shortcut tour got (resumable from Help).
+    #[serde(default, skip_serializing_if = "TourProgress::is_empty")]
+    pub tour: TourProgress,
+    /// The macOS Option+Command offer: shown once, and what to put back on Revert.
+    #[serde(default, skip_serializing_if = "MacShortcuts::is_empty")]
+    pub mac_shortcuts: MacShortcuts,
     /// Fields written by a newer Tools, kept as they are.
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
+}
+/// The first-run tour's state: the apps whose shortcut was confirmed or skipped, and whether the tour ended.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TourProgress {
+    #[serde(default)]
+    pub finished: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub done: Vec<String>,
+}
+impl TourProgress {
+    pub fn is_empty(&self) -> bool {
+        !self.finished && self.done.is_empty()
+    }
+}
+/// The macOS shortcut family offer (plan move 8).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MacShortcuts {
+    /// The offer was answered (applied or declined), or this is a new install that gets the set from each app.
+    #[serde(default)]
+    pub offered: bool,
+    /// `<app>/<shortcut>` → the accelerator it had before the offer was applied, for Revert.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub previous: BTreeMap<String, String>,
+}
+impl MacShortcuts {
+    pub fn is_empty(&self) -> bool {
+        !self.offered && self.previous.is_empty()
+    }
 }
 fn system_theme() -> String {
     "system".into()
@@ -139,6 +179,9 @@ impl Default for Preferences {
             notifications_enabled: true,
             theme: system_theme(),
             onboarding_complete: false,
+            whats_new_seen: None,
+            tour: TourProgress::default(),
+            mac_shortcuts: MacShortcuts::default(),
             extra: serde_json::Map::new(),
         }
     }
@@ -158,6 +201,9 @@ pub struct AppView {
     /// Its program runs but hasn't answered over the Link yet (just started, at login): cards say "Starting…", not
     /// "Not running".
     pub starting: bool,
+    /// Runs on demand (catalog `resident: false`, Arcade Control): nothing to
+    /// keep running, so no "Start all" and no process state on cards.
+    pub on_demand: bool,
     /// The selected channel (what the next update follows).
     pub channel: Channel,
     /// The channel of the installed build; differs from `channel` until the switch has been installed (TL-9).
@@ -320,6 +366,13 @@ impl Manager {
             hashes: Mutex::new(HashMap::new()),
             maintenance_attempts: Mutex::new(std::collections::HashSet::new()),
         }
+    }
+    /// Every app this Tools manages (not Tools): the compiled ones and those
+    /// the catalog's install contracts describe. Reads the catalog first so a
+    /// new app's contract is known before any page listed it.
+    pub fn app_ids(&self) -> Vec<String> {
+        let _ = self.catalog();
+        crate::apps::all()
     }
     fn lock(&self) -> Result<std::sync::MutexGuard<'_, ()>> {
         self.mutation

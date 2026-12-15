@@ -61,14 +61,39 @@ async function setupInstallsAllAtOnce(page) {
   await page.waitForSelector('#panel-onboarding .try-list');
   const installs = await page.evaluate(() => window.__mock.calls.filter(([cmd]) => cmd === 'install_catalog_bundle'));
   assert(installs.length === 1 && installs[0][1].appIds.join() === 'arcade.find,arcade.look', `installs: ${JSON.stringify(installs)}`);
-  const find = (await text(page, '#panel-onboarding .try-list .row:has-text("Arcade Find")'));
-  assert(find.includes('Ctrl') && find.includes('Try it'), `Find's row: ${find}`);
-  assert(await page.locator('#panel-onboarding .try-list .row').count() === 2, 'not every new app is offered to try');
+  // The shortcut tour: one app at a time, its keys, Try it and "It worked" when Tools can't hear the app.
+  const tour = page.locator('#panel-onboarding .try-list .tour');
+  const first = (await tour.textContent()).replace(/\s+/g, ' ');
+  // Find has a global shortcut in the fixture; Look has none, so it has no step.
+  assert(/1 of 1/.test(first) && first.includes('Find') && first.includes('Ctrl') && first.includes('Try it') && first.includes('It worked'), `first step: ${first}`);
+  await tour.locator('button:has-text("It worked")').click();
+  await sleep(200);
+  const after = (await tour.textContent()).replace(/\s+/g, ' ');
+  assert(/Take the tour again/.test(after), `the tour did not end: ${after}`);
+  const saved = await page.evaluate(() => window.__mock.calls.filter(([cmd]) => cmd === 'set_tour').map(([, args]) => args));
+  assert(saved.at(-1)?.finished === true && saved.at(-1)?.done.join() === 'arcade.find', `progress not saved: ${JSON.stringify(saved)}`);
 }
 
 export default {
   'A page chosen while Tools starts is kept': userTabSurvivesSlowStart,
   'Setup installs the picked apps with one confirmation, then shows how to try each': setupInstallsAllAtOnce,
+  async "What's new shows once after an update and Got it keeps it away"(page) {
+    await page.addInitScript(() => { window.__mock.state.preferences.whatsNewSeen = '0.9'; });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#panel-home .whats-new');
+    await page.click('#panel-home .whats-new button:has-text("Got it")');
+    await sleep(150);
+    assert(await page.locator('#panel-home .whats-new').count() === 0, 'the card stayed after Got it');
+    const seen = await page.evaluate(() => window.__mock.calls.filter(([cmd]) => cmd === 'whats_new_seen').length);
+    assert(seen === 1, `whats_new_seen calls: ${seen}`);
+  },
+  async 'Shortcuts prints the sheet'(page) {
+    await shortcutsPage(page, 'hyprland');
+    await page.click('#panel-shortcuts button:has-text("Print sheet")');
+    await sleep(100);
+    const printed = await page.evaluate(() => window.__mock.calls.filter(([cmd]) => cmd === 'print_page').length);
+    assert(printed === 1, `print_page calls: ${printed}`);
+  },
   async 'No "none bindings" without a window manager'(page) {
     const row = await shortcutsPage(page, 'none');
     const t = await row.textContent();
@@ -85,6 +110,23 @@ export default {
     await sleep(200);
     const keys = await recorder.$$eval('.key-chip', (chips) => chips.map((chip) => chip.textContent).join(' '));
     assert(keys === 'Ctrl Alt S', `Ctrl+Alt+S was not applied: "${keys}"`);
+  },
+  async 'Super is recorded when the engine leaves metaKey off (WebKitGTK)'(page) {
+    const row = await shortcutsPage(page, 'hyprland');
+    // WebKitGTK sends Super's own keydown ("Super", OSLeft) and then the chord's keys with metaKey false.
+    await page.evaluate(() => {
+      const send = (type, init) => document.activeElement.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init }));
+      send('keydown', { key: 'Super', code: 'OSLeft' });
+      send('keydown', { key: 'Alt', code: 'AltLeft', altKey: true });
+      send('keydown', { key: 'k', code: 'KeyK', altKey: true });
+      send('keyup', { key: 'k', code: 'KeyK', altKey: true });
+      send('keyup', { key: 'Alt', code: 'AltLeft' });
+      send('keyup', { key: 'Super', code: 'OSLeft' });
+    });
+    await sleep(200);
+    const recorder = await row.$('.shortcut-recorder');
+    const keys = await recorder.$$eval('.key-chip', (chips) => chips.map((chip) => chip.textContent).join(' '));
+    assert(keys === 'Alt Super K', `Super+Alt+K recorded as "${keys}"`);
   },
   async 'Shortcut clash shows before applying'(page) {
     const row = await shortcutsPage(page, 'hyprland');
@@ -252,6 +294,8 @@ export default {
   },
   async 'Engines: the download dialog says what happens on Linux (1.0.2, D42)'(page) {
     await page.evaluate(() => {
+      // The copy follows the platform; pretend to be Linux whatever runs the check.
+      Object.defineProperty(navigator, 'platform', { get: () => 'Linux x86_64', configurable: true });
       const m = window.__mock;
       m.on('list_engines', () => [{ id: 'tesseract', name: 'Tesseract OCR', homepage: 'https://example.com', binaries: ['tesseract'], versionArgs: ['--version'], downloaded: false, status: { status: 'missing' }, usedBy: [{ app: 'arcade.lens', for: 'Recognize text.' }], installHint: null, linkDownload: true, minimumVersion: '5.0.0' }]);
     });
@@ -430,7 +474,7 @@ export default {
     await sleep(200);
     assert(JSON.stringify((await changes()).at(-1)) === JSON.stringify({ kind: 'output', folder: '/home/user/Arcade results', askWhere: true }), JSON.stringify(await changes()));
   },
-  async 'An app whose program runs but has not answered yet says Starting…, not Not running'(page) {
+  async 'An app that is starting can not be tried twice, and Home does not say so'(page) {
     await page.evaluate(() => {
       const m = window.__mock;
       m.state.apps = m.state.apps.map((a) => (a.id === 'arcade.look' ? { ...a, starting: true } : a));
@@ -438,10 +482,22 @@ export default {
     });
     await tab(page, 'apps');
     await tab(page, 'home');
-    await page.waitForFunction(() => document.body.textContent.includes('Starting…'), null, { timeout: 3000 });
-    const row = page.locator('.home-tile', { hasText: 'Arcade Look' }).filter({ hasText: 'Starting…' });
-    assert(await row.count() >= 1, 'Look is not shown as starting');
-    assert(await row.first().locator('button:has-text("Start")').isDisabled(), 'Start is offered for an app that is starting');
+    const tile = page.locator('.home-tile', { hasText: 'Arcade Look' });
+    await page.waitForFunction(() => [...document.querySelectorAll('.home-tile')].some((t) => t.textContent.includes('Arcade Look') && t.querySelector('button[aria-label^="Try it"]')?.disabled), null, { timeout: 3000 });
+    assert(!/Starting…|Not running/.test(await tile.first().textContent()), 'Home shows process state');
+  },
+  async 'A missing app file shows on its tile with one Fix'(page) {
+    await page.evaluate(() => {
+      const m = window.__mock;
+      m.state.apps = m.state.apps.map((a) => (a.id === 'arcade.find' ? { ...a, healthy: false } : a));
+      m.emit('registry-changed', null);
+    });
+    await tab(page, 'apps');
+    await tab(page, 'home');
+    const tile = page.locator('.home-tile', { hasText: 'Arcade Find' });
+    await page.waitForFunction(() => document.querySelector('.home-tile.broken') !== null, null, { timeout: 3000 });
+    assert(await tile.locator('button', { hasText: 'Fix' }).count() === 1, 'no Fix on the broken tile');
+    assert(await page.locator('.home-tile.broken').count() === 1, 'other tiles show as broken');
   },
   async 'Home shows no crash notice when there are no reports'(page) {
     await tab(page, 'home');

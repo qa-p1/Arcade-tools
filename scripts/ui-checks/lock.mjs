@@ -11,14 +11,11 @@ async function openDetails(page) {
 }
 
 export default {
-  async 'Home samples usage at most every 10 s (TL-8)'(page) {
+  async 'Home never samples usage: process state is not on Home (TL-8, plan move 3)'(page) {
     await page.click('#tab-home');
-    await sleep(500);
-    const count = () => page.evaluate(() => window.__mock.calls.filter(([c]) => c === 'dashboard').length);
-    const before = await count();
-    await sleep(5000);
-    const extra = (await count()) - before;
-    assert(extra === 0, `Home asked for ${extra} samples in 5 s`);
+    await sleep(1500);
+    const count = await page.evaluate(() => window.__mock.calls.filter(([c]) => c === 'dashboard').length);
+    assert(count === 0, `Home asked for ${count} usage samples`);
   },
   async 'Back to apps returns from the details page'(page) {
     await openDetails(page);
@@ -46,15 +43,15 @@ export default {
   async 'Home names Arcade Tools in health notices (TL-12)'(page) {
     await page.evaluate(() => {
       const m = window.__mock;
-      m.on('health', () => [{ app: 'arcade.tools', kind: 'shortcutConflict', path: null, reason: 'Super+V is claimed by two apps.', fixAction: 'openShortcuts', canFix: true }]);
+      m.on('health', () => [{ app: 'arcade.tools', kind: 'shortcut_conflict', path: null, reason: 'Super+V is claimed by two apps.', fixAction: 'open_shortcuts', canFix: true }]);
     });
     await page.click('#tab-settings');
     await page.click('#tab-home');
     await sleep(400);
-    await page.locator('#panel-home button', { hasText: 'Show' }).first().click();
-    await sleep(200);
-    const home = await page.textContent('#panel-home');
-    assert(home.includes('Arcade Tools') && !home.includes('arcade.tools'), home);
+    // One problem: the notice names it and offers its one fix, no list to open.
+    const notice = await page.textContent('#panel-home .home-issues');
+    assert(notice.includes('Arcade Tools') && !notice.includes('arcade.tools'), notice);
+    assert(await page.locator('#panel-home .home-issues button', { hasText: 'Open Shortcuts' }).count() === 1, `no single fix: ${notice}`);
   },
   async 'Back up says it is working until it finishes (TL-12)'(page) {
     await page.evaluate(() => {

@@ -2,6 +2,8 @@
 mod hub;
 #[path = "maintenance.rs"]
 mod maintenance;
+#[path = "suite_commands.rs"]
+mod suite_commands;
 use crate::tray::hosting::Presence;
 use crate::{hotkey, index_service, resident, tray};
 use arcade_link::client::Client;
@@ -55,6 +57,10 @@ struct Desktop {
     reveal_pending: AtomicBool,
     /// The open-window trimmer (OPEN1) is running.
     trimming: AtomicBool,
+    /// When the window was last asked to show, until the page reports its first painted frame (PERF-3).
+    show_requested: Mutex<Option<std::time::Instant>>,
+    /// Request to first painted frame for the recent shows, for `app.status`'s `firstFrameMs`.
+    first_frame: Mutex<arcade_tools_core::suite::FirstFrameStats>,
     #[cfg(debug_assertions)]
     audit: Mutex<()>,
 }
@@ -90,6 +96,8 @@ impl Desktop {
             update_running: AtomicBool::new(false),
             reveal_pending: AtomicBool::new(false),
             trimming: AtomicBool::new(false),
+            show_requested: Mutex::new(None),
+            first_frame: Mutex::new(Default::default()),
             #[cfg(debug_assertions)]
             audit: Mutex::new(()),
         }
@@ -160,15 +168,29 @@ fn show(app: &AppHandle, state: &Desktop) {
             .as_secs(),
         Ordering::SeqCst,
     );
-    state
+    let opened = state
         .resident
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .open();
+    // A request while the window is already on screen only raises it: no frame to time. Asked before taking the
+    // lock: `is_visible` waits for the main thread, which `window_painted` may hold on that lock.
+    let visible = opened == resident::Open::ShowWindow
+        && app
+            .get_webview_window("main")
+            .is_some_and(|window| window.is_visible().unwrap_or(false));
+    if !visible {
+        state
+            .show_requested
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_or_insert_with(std::time::Instant::now);
+    }
     let app = app.clone();
     let handle = app.clone();
     let _ = handle.run_on_main_thread(move || {
         if let Some(window) = app.get_webview_window("main") {
+            // Warm (closed within the grace) or already open: the page is drawn, so it shows at once.
             reveal(&window);
             return;
         }
@@ -179,6 +201,14 @@ fn show(app: &AppHandle, state: &Desktop) {
             let builder = match Paths::discover() {
                 Ok(paths) => builder.data_directory(paths.webview()),
                 Err(_) => builder,
+            };
+            // Windows 11: a transparent webview lets Mica show behind the sidebar; the page keeps its opaque
+            // background until `window_material` answers, so nothing shows through before then.
+            #[cfg(windows)]
+            let builder = if suite_commands::windows_11() {
+                builder.transparent(true)
+            } else {
+                builder
             };
             builder.build().ok().inspect(|window| {
                 #[cfg(target_os = "linux")]
@@ -259,6 +289,8 @@ fn reveal(window: &tauri::WebviewWindow) {
     let _ = window.show();
     let _ = window.unminimize();
     let _ = window.set_focus();
+    // The page answers with `window_painted` on its next animation frame, which closes the first-frame sample.
+    let _ = window.emit("window-shown", ());
 }
 
 fn reveal_pending_window(app: &AppHandle) {
@@ -278,6 +310,38 @@ fn reveal_pending_window(app: &AppHandle) {
 fn window_ready(app: AppHandle) {
     reveal_pending_window(&app);
     trim_while_open(app);
+}
+
+/// The page painted a frame after the window was shown: the end of a first-frame sample (PERF-3).
+#[tauri::command]
+fn window_painted(app: AppHandle) {
+    let state = desktop(&app);
+    let started = state
+        .show_requested
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take();
+    if let Some(started) = started {
+        let ms = u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX);
+        state
+            .first_frame
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .record(ms);
+        audit(&app, json!({"event": "first-frame", "ms": ms}));
+    }
+}
+
+/// Tells `app.event` subscribers that something happened in Tools (its shortcut fired); nothing when Link is off.
+pub(crate) fn publish_event(app: &AppHandle, event: &str, data: Value) {
+    if let Some(presence) = desktop(app)
+        .presence
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+    {
+        presence.publish_event(event, data);
+    }
 }
 
 /// OPEN1 (AUDIT/memory.md): while the window is open, this process gives freed heap and cold code pages back 2 s
@@ -378,7 +442,49 @@ struct LinkHandler {
 }
 impl Handler for LinkHandler {
     fn methods(&self) -> Vec<String> {
-        vec!["app.settings".into(), "app.restart".into()]
+        vec![
+            "app.settings".into(),
+            "app.restart".into(),
+            "app.shortcuts.set".into(),
+        ]
+    }
+    fn shortcuts_set(
+        &self,
+        id: &str,
+        accelerator: &str,
+    ) -> std::result::Result<arcade_link::app::ShortcutSetResult, LinkError> {
+        if id != "cheat-sheet" {
+            return Err(LinkError::not_found(format!("unknown shortcut {id:?}")));
+        }
+        let service =
+            tray::service(&self.app).map_err(|error| LinkError::unavailable(error.message))?;
+        let mut prefs = service.preferences();
+        let trimmed = accelerator.trim();
+        if trimmed.is_empty() {
+            prefs.shortcuts_enabled = false;
+        } else {
+            prefs.shortcuts_enabled = true;
+            prefs.shortcut = trimmed.to_owned();
+        }
+        service.apply_preferences(prefs).map_err(|error| {
+            LinkError::new(arcade_link::ErrorCode::UnsupportedInput, error.message)
+        })?;
+        service.request_index_refresh();
+        let status = hotkey::status(&self.app);
+        let via = match status.via {
+            Some(arcade_tools_overlay::registration::Via::HyprlandRuntime) => {
+                arcade_link::app::ShortcutVia::HyprlandRuntime
+            }
+            Some(arcade_tools_overlay::registration::Via::Manual) => {
+                arcade_link::app::ShortcutVia::Manual
+            }
+            _ => arcade_link::app::ShortcutVia::Native,
+        };
+        Ok(arcade_link::app::ShortcutSetResult {
+            applied: status.error.is_none(),
+            via,
+            hint: status.hint.or(status.error),
+        })
     }
     fn restart_ready(&self, _: &str) -> std::result::Result<(), LinkError> {
         if self.state.active.load(Ordering::SeqCst) {
@@ -438,7 +544,13 @@ impl Handler for LinkHandler {
     }
     fn status(&self) -> Value {
         let background = self.state.background.load(Ordering::SeqCst);
-        json!({"mode": if background { "background" } else { "foreground" }, "background": background, "busy": self.state.active.load(Ordering::SeqCst), "lastUsed": self.state.last_used.load(Ordering::SeqCst)})
+        let first_frame = self
+            .state
+            .first_frame
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .to_json();
+        json!({"mode": if background { "background" } else { "foreground" }, "background": background, "busy": self.state.active.load(Ordering::SeqCst), "lastUsed": self.state.last_used.load(Ordering::SeqCst), "firstFrameMs": first_frame})
     }
     fn activate(&self) -> std::result::Result<(), LinkError> {
         show(&self.app, &self.state);
@@ -704,6 +816,13 @@ fn initialize_desktop(app: &AppHandle) -> Result<Arc<Manager>> {
         if let Err(error) = manager.cleanup_interrupted() {
             eprintln!("Interrupted operation cleanup: {error}");
         }
+        // Quiet updates (plan move 11): someone who starts with this Tools gets auto-update for idle apps and no
+        // What's new card; existing preferences are left as they are. Test runs keep their own preferences.
+        if !manager.paths.isolated {
+            if let Err(error) = manager.seed_first_run() {
+                eprintln!("First-run preferences: {error}");
+            }
+        }
         let prefs = manager.preferences()?;
         state
             .link_enabled
@@ -849,9 +968,10 @@ fn watch_state(
     locations: &arcade_link::Locations,
 ) -> (String, Vec<Option<(std::time::SystemTime, u64)>>) {
     let manifests = serde_json::to_string(registry.apps()).unwrap_or_default();
-    let endpoints = arcade_tools_core::apps::APPS
+    let endpoints = arcade_tools_core::apps::all()
         .iter()
-        .chain(std::iter::once(&"arcade.tools"))
+        .map(String::as_str)
+        .chain(std::iter::once("arcade.tools"))
         .map(|id| {
             std::fs::metadata(locations.endpoint(id))
                 .ok()
@@ -1265,8 +1385,16 @@ async fn open_releases(app: AppHandle, id: String) -> Result<()> {
     worker(move || {
         use tauri_plugin_opener::OpenerExt;
         arcade_tools_core::paths::app_id(&id)?;
+        // The catalog's repository (owner-allowlisted), so an app the catalog
+        // taught this Tools opens its own releases.
+        let url = desktop(&app)
+            .manager()?
+            .catalog()?
+            .app(&id)
+            .map(|entry| entry.releases_url())
+            .unwrap_or_else(|| arcade_link::manifest::releases_url(&id).to_owned());
         app.opener()
-            .open_url(arcade_link::manifest::releases_url(&id), None::<&str>)
+            .open_url(url, None::<&str>)
             .map_err(|e| Error::new("open", e.to_string()))
     })
     .await
@@ -1353,7 +1481,7 @@ fn request_close(app: &AppHandle) {
         .lock()
         .unwrap()
         .close(state.active.load(Ordering::SeqCst));
-    if close == resident::Close::DestroyWindow {
+    if let resident::Close::HideWindow { hide } = close {
         state.background.store(true, Ordering::SeqCst);
         state.last_used.store(
             std::time::SystemTime::now()
@@ -1362,9 +1490,20 @@ fn request_close(app: &AppHandle) {
                 .as_secs(),
             Ordering::SeqCst,
         );
+        *state
+            .show_requested
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = None;
+        // Hidden, not destroyed: reopening within the grace shows the drawn page at once (PERF-3). After the grace
+        // the window is destroyed and W1 releases its memory, as a close did before.
         if let Some(window) = app.get_webview_window("main") {
-            let _ = window.destroy();
+            let _ = window.hide();
         }
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(resident::WARM_GRACE);
+            release_warm_window(&app, hide);
+        });
     } else if close == resident::Close::Busy {
         let _ = app.emit(
             "manager-message",
@@ -1373,6 +1512,26 @@ fn request_close(app: &AppHandle) {
     } else {
         request_quit(app);
     }
+}
+
+/// Ends a warm window's grace: destroys it if it is still the window hidden by `hide`. Checked again on the main
+/// thread, where a show that raced the timer has already marked it shown.
+fn release_warm_window(app: &AppHandle, hide: u64) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let state = desktop(&handle);
+        if !state
+            .resident
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .release(hide)
+        {
+            return;
+        }
+        if let Some(window) = handle.get_webview_window("main") {
+            let _ = window.destroy();
+        }
+    });
 }
 
 fn request_quit(app: &AppHandle) {
@@ -1584,10 +1743,24 @@ pub fn run(background: bool, quit: bool) {
             hub::download_engine,
             ui_rendered,
             window_ready,
+            window_painted,
+            suite_commands::tour_watch,
+            suite_commands::tour_stop,
+            suite_commands::set_tour,
+            suite_commands::whats_new_seen,
+            suite_commands::mac_shortcut_plan,
+            suite_commands::apply_mac_shortcuts,
+            suite_commands::revert_mac_shortcuts,
+            suite_commands::decline_mac_shortcuts,
+            suite_commands::print_page,
+            suite_commands::window_material,
             crate::shortcuts::shortcuts_index,
             crate::shortcuts::current_shortcut_app,
             crate::shortcuts::shortcut_labels,
             crate::shortcuts::set_shortcut_label,
+            crate::shortcuts::start_shortcut_recording,
+            crate::shortcuts::stop_shortcut_recording,
+            crate::shortcuts::check_shortcut_conflict,
             crate::shortcuts::set_app_shortcut,
             tray::tray_get_settings,
             tray::tray_set_settings,

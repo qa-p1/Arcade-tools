@@ -11,9 +11,23 @@ use std::sync::Arc;
 
 pub fn document(link_enabled: bool, prefs: &Preferences) -> ManifestDocument {
     let mut doc: ManifestDocument = link::manifest(link_enabled).into();
+    if prefs.shortcuts_enabled && !prefs.shortcut.trim().is_empty() {
+        let accelerator = arcade_link::accelerator::normalize(&prefs.shortcut)
+            .unwrap_or_else(|_| prefs.shortcut.clone());
+        doc.manifest.shortcuts.push(manifest::Shortcut {
+            id: "cheat-sheet".into(),
+            accelerator,
+        });
+    }
     doc.additions.tray_host = Some(TrayHostSettings {
         enabled: prefs.host_icons,
         excluded: prefs.excluded.clone(),
+    });
+    // Suite events (Link 1.4): Tools says when its own global shortcut fires, like every app.
+    doc.additions.events.push(manifest::EventInfo {
+        id: arcade_tools_core::suite::SHORTCUT_USED.into(),
+        title: "Arcade Tools shortcut pressed".into(),
+        gives: None,
     });
     doc
 }
@@ -100,6 +114,13 @@ impl Presence {
             }
             Ok(false) => {}
             Err(e) => self.last_error = Some(e.to_string()),
+        }
+    }
+
+    /// Tells `app.event` subscribers that something happened here (`shortcut.used` when Tools' shortcut fires).
+    pub fn publish_event(&self, event: &str, data: serde_json::Value) {
+        if let Some(server) = &self.server {
+            server.publish_event(event, data);
         }
     }
 

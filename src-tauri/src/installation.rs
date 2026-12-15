@@ -423,6 +423,11 @@ pub fn run(args: &[String]) -> Option<Result<()>> {
                         arcade_tools_core::apps::app_name(&id)
                     );
                 }
+                // README Clean uninstall: with --remove-data, the shared app list Tools wrote goes too, unless
+                // another Arcade app is still registered and may read it.
+                if args.iter().any(|arg| arg == "--remove-data") {
+                    arcade_tools_core::everywhere::forget_shared_catalog(&manager.paths);
+                }
                 #[cfg(target_os = "macos")]
                 if let Some(cli) = cli {
                     match std::fs::remove_file(cli) {

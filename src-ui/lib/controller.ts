@@ -59,6 +59,7 @@ export async function refresh(): Promise<void> {
     ui.notificationsEnabled = preferences.notificationsEnabled;
     ui.linkEnabled = preferences.linkEnabled;
     ui.theme = preferences.theme;
+    applySuitePreferences(preferences);
     document.documentElement.dataset.theme = ui.theme;
   } finally {
     ui.refreshing = false;
@@ -67,6 +68,19 @@ export async function refresh(): Promise<void> {
       await refresh();
     }
   }
+}
+
+function applySuitePreferences(preferences: Awaited<ReturnType<typeof api.preferences>>): void {
+  ui.onboardingComplete = preferences.onboardingComplete;
+  ui.whatsNewSeen = preferences.whatsNewSeen ?? null;
+  ui.tour = { finished: preferences.tour?.finished ?? false, done: preferences.tour?.done ?? [] };
+  ui.macOffered = preferences.macShortcuts?.offered ?? false;
+  ui.macReverts = Object.keys(preferences.macShortcuts?.previous ?? {}).length;
+}
+
+/** "1.3" for Tools 1.3.x: the release whose What's new card shows once. */
+export function currentMinor(): string {
+  return __TOOLS_VERSION__.split('.').slice(0, 2).join('.');
 }
 
 export async function initialize(): Promise<void> {
@@ -83,6 +97,7 @@ export async function initialize(): Promise<void> {
   ui.toolsApp = await api.toolsApp();
   ui.notificationsEnabled = bootstrap.preferences.notificationsEnabled;
   ui.theme = bootstrap.preferences.theme;
+  applySuitePreferences(bootstrap.preferences);
   document.documentElement.dataset.theme = ui.theme;
   ui.diagnostics = bootstrap.diagnostics.map(([name, value]) => `${name}: ${value}`).join('\n');
   setMessage(bootstrap.selected ? 'Review the selected app before installing.' : '');
@@ -208,7 +223,8 @@ export async function checkUpdatesOnWindowOpen(): Promise<void> {
 
 /** Start every stopped app in the background, like the tray's Start all. */
 export async function launchAll(): Promise<void> {
-  const stopped = ui.apps.filter((app) => app.installed && !app.running && !app.starting);
+  // On-demand apps (Control) have nothing to keep running, as the tray's Start all knows.
+  const stopped = ui.apps.filter((app) => app.installed && !app.running && !app.starting && !app.onDemand);
   const failed: string[] = [];
   for (const app of stopped) {
     try { await api.launchApp(app.id, 'background'); }

@@ -43,6 +43,19 @@
   let labelDrafts = $state<Record<string, string>>({});
   let savedLabelKey = $state('');
   let sheetMessage = $state('');
+
+  /** Prints the page as the shortcut sheet, in the light theme whatever the window uses. */
+  function printSheet(): void {
+    const root = document.documentElement;
+    const theme = root.dataset.theme;
+    root.dataset.theme = 'light';
+    const restore = () => { if (theme) root.dataset.theme = theme; else delete root.dataset.theme; };
+    window.addEventListener('afterprint', restore, { once: true });
+    void api.printPage().catch((problem) => {
+      restore();
+      sheetMessage = `Couldn't open printing. ${asFailure(problem).message}`;
+    });
+  }
   async function refreshSheets(): Promise<void> { try { const count = await api.refreshShortcutSheets(); sheetMessage = `Refreshed ${count} catalog shortcut ${count === 1 ? 'sheet' : 'sheets'}.`; } catch (error) { sheetMessage = `Couldn't refresh the catalog shortcut sheets. ${asFailure(error).message}`; } }
   let labelError = $state('');
   let editingLabel = $state('');
@@ -241,6 +254,7 @@
       <p class="sub">Every shortcut on this computer in one place.{#if index}&nbsp;Updated {relativeInSentence(new Date(index.builtAt).getTime())}.{/if}</p>
     </div>
     <div class="page-actions">
+      {#if index}<button type="button" class="btn" onclick={printSheet}><Icon name="document" size={14} />Print sheet</button>{/if}
       <button type="button" class="btn" class:busy={sheetsBusy} disabled={sheetsBusy} onclick={() => void refreshAllSheets()}><Icon name="refresh" size={14} />Refresh catalog shortcut sheets</button>
     </div>
   </header>
@@ -421,7 +435,7 @@
         {/if}
       </div>
     {/if}
-    <p class="section-note overlay-note">Press <KeyChips keys={[index.os === 'macos' ? 'Ctrl+Option+/' : index.os === 'windows' ? 'Ctrl+Alt+/' : 'Super+/']} os={index.os} /> in any app to see its shortcuts. Change the overlay shortcut in Settings.</p>
+    <p class="section-note overlay-note">Press <KeyChips keys={index.arcade.find((item) => item.app === 'arcade.tools' && item.display.length)?.display.slice(0, 1) ?? [index.os === 'macos' ? '⌘/' : index.os === 'windows' ? 'Win+/' : 'Super+/']} os={index.os} /> in any app to see its shortcuts. Change the overlay shortcut in Settings.</p>
   {/if}
 </div>
 
