@@ -33,7 +33,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - **Motion spec v2**, shared across the suite: dialogs, toasts and overlays enter in 160 ms from scale 0.97, menus
   pop from their trigger, buttons settle at 0.97 on press, hover fades in 80 ms; keyboard changes stay instant and
   reduced motion turns it all off.
-- Updated `arcade-link` and `arcade-helper` to Arcade Link `v1.3.4`.
+- Updated `arcade-link` and `arcade-helper` to Arcade Link `v1.4.0` (pinned to the tag, as LINK-2 asks).
 
 ### Fixed
 
