@@ -125,6 +125,8 @@ export interface EngineView {
   linkDownload: boolean;
   downloaded: boolean;
 }
+/** The Sounds setting every Arcade app follows unless it has its own (Link SPEC §8.8). */
+export type SuiteSound = { enabled: boolean; volume: number; frequent: boolean };
 interface Preferences {
   linkEnabled: boolean;
   channels: Record<string, Channel>;
@@ -327,6 +329,8 @@ export const api = {
   preferences: () => invoke<Preferences>('preferences'),
   toolsApp: () => invoke<AppView | null>('tools_app'),
   setNotifications: (enabled: boolean) => invoke<void>('set_notifications', { enabled }),
+  soundSettings: () => invoke<SuiteSound>('sound_settings'),
+  setSoundSettings: (value: SuiteSound) => invoke<void>('set_sound_settings', { value }),
   setTheme: (theme: string) => invoke<void>('set_theme', { theme }),
   completeOnboarding: () => invoke<void>('complete_onboarding'),
   dashboard: () => invoke<Dashboard>('dashboard'),

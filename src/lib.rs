@@ -26,6 +26,7 @@ pub mod runtime_gc;
 pub mod self_update;
 mod settings_export;
 pub mod shortcut_control;
+pub mod sounds;
 pub mod source;
 pub mod suite;
 pub mod trust;

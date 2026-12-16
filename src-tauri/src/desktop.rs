@@ -17,7 +17,9 @@ use arcade_tools_core::catalog::Catalog;
 use arcade_tools_core::docs::{DocSource, DocsResolver, SearchHit, SearchIndex};
 use arcade_tools_core::engines::EngineCatalog;
 use arcade_tools_core::engines::EngineUse;
-use arcade_tools_core::manager::{AppView, CheckView, LaunchMode, Manager, Preferences, Request};
+use arcade_tools_core::manager::{
+    AppView, CheckView, LaunchMode, Manager, Operation, Preferences, Request,
+};
 use arcade_tools_core::paths::Paths;
 use arcade_tools_core::release::{Channel, Os};
 use arcade_tools_core::source::Source;
@@ -33,6 +35,8 @@ use tauri::{AppHandle, Emitter, Manager as TauriManager, State};
 
 struct Desktop {
     manager: OnceLock<Arc<Manager>>,
+    /// Tools' sound player (Link SPEC §8.8), made with the manager.
+    sounds: OnceLock<arcade_link::sound::Sounds>,
     presence: Mutex<Option<Presence>>,
     registry: Mutex<Option<SharedRegistry>>,
     init: Mutex<()>,
@@ -68,6 +72,7 @@ impl Desktop {
     fn new(background: bool) -> Self {
         Self {
             manager: OnceLock::new(),
+            sounds: OnceLock::new(),
             presence: Mutex::new(None),
             registry: Mutex::new(None),
             init: Mutex::new(()),
@@ -107,6 +112,22 @@ impl Desktop {
             .get()
             .cloned()
             .ok_or_else(|| Error::new("initializing", "Arcade Tools is starting."))
+    }
+    /// Plays a Tools event (`tools.*`); silent until the manager is ready.
+    fn play(&self, event: &str) {
+        if let Some(sounds) = self.sounds.get() {
+            sounds.play(event);
+        }
+    }
+    /// The sound for an operation the user started, and the Windows Sound panel
+    /// entries of an app that is gone.
+    fn operation_sound(&self, request: &Request, result: &Result<String>) {
+        if let Some(event) = arcade_tools_core::sounds::operation_event(request.operation, result) {
+            self.play(event);
+        }
+        if request.operation == Operation::Uninstall && result.is_ok() {
+            let _ = arcade_link::sound::unregister(&request.id);
+        }
     }
 }
 pub(crate) fn manager(app: &AppHandle) -> Result<Arc<Manager>> {
@@ -831,6 +852,16 @@ fn initialize_desktop(app: &AppHandle) -> Result<Arc<Manager>> {
             .manager
             .set(manager.clone())
             .map_err(|_| Error::new("initializing", "Initialization already finished."))?;
+        let _ = state.sounds.set(arcade_link::sound::Sounds::start(
+            ids::TOOLS,
+            &manager.paths.link,
+        ));
+        // Lists Tools' sounds in the Windows Sound panel; nothing elsewhere.
+        if let Err(error) =
+            arcade_link::sound::register(ids::TOOLS, "Arcade Tools", &manager.paths.data)
+        {
+            eprintln!("Sound panel: {error}");
+        }
         let resources = app.path().resource_dir().ok();
         let options = index_service::Options::discover(&manager.paths, resources.as_deref())?;
         let handle = app.clone();
@@ -1335,6 +1366,7 @@ async fn operate(app: AppHandle, request: Request) -> Result<String> {
         if !restarted.is_empty() {
             eprintln!("Started again after {}: {}", request.id, restarted.join(", "));
         }
+        state.operation_sound(&request, &result);
         audit(&app, json!({"event":"operation", "id":request.id, "operation":request.operation, "ok":result.is_ok()}));
         let _ = app.emit("registry-changed", ()); result
     }).await
@@ -1706,6 +1738,8 @@ pub fn run(background: bool, quit: bool) {
             hub::check_updates_window_open,
             hub::preferences,
             hub::set_notifications,
+            hub::sound_settings,
+            hub::set_sound_settings,
             hub::set_theme,
             hub::complete_onboarding,
             hub::tools_app,
