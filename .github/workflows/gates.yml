@@ -205,8 +205,9 @@ jobs:
       - name: Performance budgets (cold start, show, idle CPU and wakeups, disk)
         timeout-minutes: 10
         run: |
+          python3 scripts/perf-budgets.py ../Arcade-link/tools/fleet/budgets.json target/budget/budgets.json
           python3 ../Arcade-link/tools/fleet/perf_budget.py --app target/budget/Arcade-Tools.AppImage --name tools \
-            --window '^Arcade Tools$' --budgets ../Arcade-link/tools/fleet/budgets.json --section xvfb \
+            --window '^Arcade Tools$' --budgets target/budget/budgets.json --section xvfb \
             --json target/budget/perf.json | tee -a "$GITHUB_STEP_SUMMARY"
 
   delta:

@@ -729,3 +729,11 @@ runs peak at 268–312 MB at 2 s), and load time is held by the performance budg
   1.0.15's `engines::download_tesseract` runs every program with the user's environment (D37's copy removed; the
   `engine_download` test now calls Link's function). Link 1.0.10's uninstall also removes the app's runtime copies,
   which `runtime_gc` already tolerates (it removes only what exists).
+
+## D46 — Disk budget 405 MB (1.4.0)
+
+- Link 1.5.0's sound kit embeds its clips in the binary (about 0.8 MB), and disk counts it twice: in the AppImage and
+  in its unpacked copy (D12). CI measured 401.0 MB against D12's 400 (1.3.0 measured 399.6). The owner accepted the
+  size, so Tools' disk limit is 405 MB; the other D12 limits are unchanged. Link's budgets.json at the tooling ref
+  (v1.1.2) still says 400, so `scripts/perf-budgets.py` copies it with this one override, and fails once Link's own
+  limit reaches it, so the override is dropped then. Still a ratchet.
