@@ -290,7 +290,7 @@ jobs:
     needs: check
     # Its own gate: reports even when another check step failed, as long as the AppImage was uploaded.
     if: ${{ !cancelled() && !inputs.skip_packages }}
-    uses: qa-p1/Arcade-Link/.github/workflows/desktop-e2e.yml@v1.1.2
+    uses: qa-p1/Arcade-Link/.github/workflows/desktop-e2e.yml@v1.3.2
     with:
       name: tools
       test: tests/desktop/tools_desktop.py
@@ -301,7 +301,7 @@ jobs:
     needs: check
     # Its own gate: reports even when another check step failed, as long as the AppImage was uploaded.
     if: ${{ !cancelled() && !inputs.skip_packages }}
-    uses: qa-p1/Arcade-Link/.github/workflows/desktop-tier2.yml@v1.1.2
+    uses: qa-p1/Arcade-Link/.github/workflows/desktop-tier2.yml@v1.3.2
     with:
       artifact: tools-appimage
       show: --settings
