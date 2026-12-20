@@ -317,7 +317,7 @@ version = "1.4.0"
 dependencies = [
  "ammonia",
  "arcade-link",
- "base64 0.22.1",
+ "base64 0.23.1",
  "directories",
  "flate2",
  "libc",
