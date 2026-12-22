@@ -15,7 +15,7 @@
 
 ---
 
-Arcade Tools is the optional home for Box, Lens, Look, Wheel, Clipboard, Find and Shelf. Browse the catalog, install bundles, adopt existing installations, update and roll back apps, host their tray menus, find shortcuts, and read guides without leaving Tools. **Tools is optional:** every app also works independently and can be installed by hand.
+Arcade Tools is the optional home for Box, Lens, Look, Wheel, Clipboard, Find, Shelf and Control. Browse the catalog, install bundles, adopt existing installations, update and roll back apps, host their tray menus, find shortcuts, and read guides without leaving Tools. **Tools is optional:** every app also works independently and can be installed by hand.
 
 It runs on **Linux** (x86_64; X11 and Wayland), **Windows** (x64) and **macOS** (universal: Apple Silicon and Intel). Windows/macOS and non-Hyprland Wayland are checked in CI only, not yet on a real desktop.
 

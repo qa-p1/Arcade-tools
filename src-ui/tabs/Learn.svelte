@@ -201,7 +201,7 @@
       {#if error && !apps.length}
         <div class="notice danger" role="alert"><Icon name="alert" /><span class="row-main">Couldn't load the guides. {error}</span><button type="button" class="btn sm" onclick={() => run(loadApps)}>Retry</button></div>
       {:else if apps.length}
-        <div class="card-grid">
+        <div class="card-grid guides">
           <div class="card learn-app-row guide">
             <AppMark id={'arcade.tools'} />
             <div class="row-main"><div class="row-title">Getting started with Arcade</div><div class="row-sub">What the apps do and how they work together</div></div>
@@ -255,6 +255,8 @@
   .docs-hit .row-sub { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
   .docs-hit > :global(.icon) { color: var(--faint); }
   .no-results { padding: 8px 2px; }
+  /* Wide enough for "Arcade Clipboard" beside its buttons. */
+  .guides { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
   .guide { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; }
   .guide + .guide { margin-top: 0; }
   .skel { width: 40%; }

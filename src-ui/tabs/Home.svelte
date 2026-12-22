@@ -199,13 +199,13 @@
   .home-issues { margin-top: 12px; }
   .issue-list { margin-top: 8px; }
   .home-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
-  .home-tile { display: grid; gap: 14px; padding: 14px; }
+  .home-tile { display: flex; flex-direction: column; gap: 14px; padding: 14px; }
   .home-tile + .home-tile { margin-top: 0; }
   .home-tile-top { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
   .home-tile .row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* What the app does, in two lines at most, so every tile keeps one height. */
-  .home-tile-pitch { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; min-height: calc(2 * 1.45em); line-height: 1.45; }
-  .home-tile-actions { display: flex; align-items: center; gap: 4px; min-height: var(--h-control-sm, 28px); }
+  /* What the app does: two lines kept free, a third when it needs one. A row shares its tallest tile's height. */
+  .home-tile-pitch { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; min-height: calc(2 * 1.45em); line-height: 1.45; }
+  .home-tile-actions { display: flex; align-items: center; gap: 4px; margin-top: auto; min-height: var(--h-control-sm, 28px); }
   .home-tile-keys { display: inline-flex; min-width: 0; overflow: hidden; }
   .home-tile-alert { display: flex; align-items: center; gap: 6px; color: var(--danger-ink); font-size: var(--fs-small); }
   .home-tile.broken { border-color: var(--danger-ink); }

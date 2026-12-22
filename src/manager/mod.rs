@@ -435,7 +435,7 @@ fn link_error(id: &str, error: arcade_link::LinkError) -> Error {
 }
 
 /// Pure known-install contract check; safe on any thread. Tools has its own
-/// catalog entry, distinct from the seven apps shown on the Apps page.
+/// catalog entry, distinct from the apps shown on the Apps page.
 fn manager_id(id: &str) -> Result<()> {
     if id == ids::TOOLS {
         Ok(())

@@ -5,6 +5,17 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Home shows each app's whole description, and Learn's cards keep each app's name on one line.
+- Everywhere's helper rows have the same frame as its other lists, and the buttons on an app's card line up with the
+  rest of the card.
+
+### Fixed
+
+- A settings backup in which all eight apps keep their own tray icon can be restored again. It was refused as invalid,
+  because the check still counted seven apps.
+
 ## [1.4.0] - 2026-12-15
 
 ### Added

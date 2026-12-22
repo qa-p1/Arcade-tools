@@ -459,7 +459,7 @@ fn validate_tray(value: &Value) -> Result<()> {
                 value.is_boolean()
             }
             "excluded" => value.as_array().is_some_and(|ids| {
-                ids.len() <= 7
+                ids.len() <= crate::apps::APPS.len()
                     && ids.iter().all(|id| {
                         id.as_str()
                             .is_some_and(|id| crate::apps::APPS.contains(&id))
@@ -475,4 +475,19 @@ fn validate_tray(value: &Value) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_app_can_keep_its_own_tray_icon() {
+        let apps = crate::apps::APPS;
+        assert!(validate_tray(&serde_json::json!({ "excluded": apps })).is_ok());
+        let mut repeated = apps.to_vec();
+        repeated.push(apps[0]);
+        assert!(validate_tray(&serde_json::json!({ "excluded": repeated })).is_err());
+        assert!(validate_tray(&serde_json::json!({ "excluded": ["arcade.unknown"] })).is_err());
+    }
 }

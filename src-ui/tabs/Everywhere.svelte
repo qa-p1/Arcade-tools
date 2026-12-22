@@ -90,24 +90,26 @@
   {#if page && helper}
     <section class="section" aria-labelledby="everywhere-helper-heading">
       <div class="section-head"><h2 id="everywhere-helper-heading">Arcade helper</h2></div>
-      <div class="row">
-        <span class="glyph-tile"><Icon name="globe" size={18} /></span>
-        <span class="row-main">
-          <span class="row-title">{helper.running ? `Running · ${helper.running}` : 'Not running'}</span>
-          <span class="row-sub">{helper.running
-            ? 'It adds Arcade to your menus, runs the actions and shows their progress.'
-            : helper.shipped ? 'Arcade Tools starts it at login. Start it now to add Arcade to your menus.' : 'This copy of Arcade Tools has no helper.'}</span>
-        </span>
-        {#if !helper.running && helper.shipped}
-          <button type="button" class="btn sm" onclick={() => run(start)}><Icon name="play" size={14} />Start</button>
-        {/if}
-      </div>
-      <div class="row">
-        <span class="glyph-tile"><Icon name="folder" size={18} /></span>
-        <span class="row-main">
-          <span class="row-title">File managers</span>
-          <span class="row-sub">{helper.fileManagers.length ? helper.fileManagers.join(', ') : 'None yet. The helper adds itself when it starts.'}</span>
-        </span>
+      <div class="list">
+        <div class="row">
+          <span class="glyph-tile"><Icon name="globe" size={18} /></span>
+          <span class="row-main">
+            <span class="row-title">{helper.running ? `Running · ${helper.running}` : 'Not running'}</span>
+            <span class="row-sub">{helper.running
+              ? 'It adds Arcade to your menus, runs the actions and shows their progress.'
+              : helper.shipped ? 'Arcade Tools starts it at login. Start it now to add Arcade to your menus.' : 'This copy of Arcade Tools has no helper.'}</span>
+          </span>
+          {#if !helper.running && helper.shipped}
+            <button type="button" class="btn sm" onclick={() => run(start)}><Icon name="play" size={14} />Start</button>
+          {/if}
+        </div>
+        <div class="row">
+          <span class="glyph-tile"><Icon name="folder" size={18} /></span>
+          <span class="row-main">
+            <span class="row-title">File managers</span>
+            <span class="row-sub">{helper.fileManagers.length ? helper.fileManagers.join(', ') : 'None yet. The helper adds itself when it starts.'}</span>
+          </span>
+        </div>
       </div>
     </section>
 
@@ -124,7 +126,7 @@
             <span class="glyph-tile"><Icon name="globe" size={18} /></span>
             <span class="row-main">
               <span class="row-title">{browser.name}</span>
-              <span class="row-sub" data-testid={`browser-status-${browser.name}`}>{#if browser.connected}<span class="ok-mark"><Icon name="check" size={12} /></span> {/if}{status(browser)}</span>
+              <span class="row-sub" data-testid={`browser-status-${browser.name}`}>{#if browser.connected}<span class="ok-mark"><Icon name="check" size={12} /></span>{' '}{/if}{status(browser)}</span>
             </span>
             <button type="button" class="btn sm" class:primary={!browser.connected} class:busy={adding === browser.name} disabled={adding !== null}
               onclick={() => run(() => addTo(browser), `Add to ${browser.name}`)}>{browser.connected ? 'Add again' : `Add to ${browser.name}`}</button>
