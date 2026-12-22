@@ -83,7 +83,9 @@
   .reason { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--sunken); color: var(--muted); font-size: var(--fs-small); }
   .app-card-meta { display: flex; align-items: center; gap: 10px; margin-top: auto; font-size: var(--fs-small); }
   .login { color: var(--muted); }
-  .app-card-actions { display: flex; align-items: center; gap: 2px; margin: 0 -4px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .app-card-actions { display: flex; align-items: center; gap: 2px; padding-top: 10px; border-top: 1px solid var(--line); }
   .app-card-actions > .btn:not(.ghost) { margin-right: 4px; }
+  /* Its label ends at the card's edge line, like the badge and the switch above. */
+  .app-card-actions > .btn:last-child { margin-right: calc(var(--sp-10) * -1); }
   .spacer { flex: 1; }
 </style>
